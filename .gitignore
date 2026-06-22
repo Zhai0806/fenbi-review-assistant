@@ -12,6 +12,7 @@ data/knowledge_base.db
 data/knowledge_base.db-*
 data/reports/*
 data/chat_history.json
+data/contradiction_cache_*.json
 !data/reports/sample/
 
 # 临时文件

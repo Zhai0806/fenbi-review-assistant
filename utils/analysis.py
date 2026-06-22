@@ -61,8 +61,8 @@ def detect_exam_type(exam_name: str) -> str:
 # 模块关键词映射表：按优先级从高到低匹配
 # 注意：字典遍历顺序即匹配优先级，排在前面先匹配
 # 扩展考试类型时，只需在 EXAM_TYPE_CONFIG 中注册，然后在此处补充模块关键词
-MODULE_KEYWORDS = {
-    # ============ 行测/职测 模块 ============
+# 行测/职测 模块关键词
+XINGCE_MODULE_KEYWORDS = {
     "资料分析": [
         "增长率", "增长量", "比重", "倍数", "平均数", "年均增长",
         "综合分析", "综合资料", "综合材料", "基期", "现期", "同比", "环比",
@@ -139,8 +139,10 @@ MODULE_KEYWORDS = {
         "重要会议", "重要文件", "重要事件",
         "建设", "政治建设", "经济建设", "社会建设", "文化建设", "生态建设",
     ],
+}
 
-    # ============ 公基 模块 ============
+# 公基 模块关键词
+GONGJI_MODULE_KEYWORDS = {
     "时事政治": [
         "时政真题", "时政模拟题", "重要文件", "重要会议讲话",
         "重要事件", "时政",
@@ -330,12 +332,13 @@ QUESTION_TYPE_KEYWORDS = {
 }
 
 
-def classify_question_type(point_name: str, module: str) -> str:
+def classify_question_type(point_name: str, module: str, exam_type: str = None) -> str:
     """根据知识点名称和所属模块，归类到具体题型。
 
     Args:
         point_name: 知识点名称
         module: 所属模块名
+        exam_type: 考试类型（用于选择关键词库）
 
     Returns:
         str: 题型名称，无法归类时返回"未归类"
@@ -349,35 +352,48 @@ def classify_question_type(point_name: str, module: str) -> str:
             if kw in point_name:
                 return qtype
 
-    return "未归类"  # 兜底：不再返回模块名
+    return "未归类"
 
 
-def classify_module(keypoint_names: list[str]) -> dict[str, list[str]]:
+def classify_module(keypoint_names: list[str], exam_type: str = None) -> dict[str, list[str]]:
     """根据知识点名称列表，归类到对应模块。
 
     每个知识点名可能匹配多个模块关键词，取第一个匹配的模块。
-    无法归类的知识点保留原名，模块标记为"其他"。
+    按考试类型使用不同的关键词库——公基考题不会被行测模块"抢走"。
+    无法归类的知识点保留原名，模块标记为"未归类"。
 
     Args:
         keypoint_names: 知识点名称列表，如 ["一般增长率", "综合资料"]
+        exam_type: 考试类型（行测/职测 / 公基），None 时先匹配行测再匹配公基
 
     Returns:
         dict: {"模块名": ["知识点1", "知识点2"], ...}
     """
     result = defaultdict(list)
 
+    # 选择关键词库
+    if exam_type == '公基':
+        keyword_sets = [GONGJI_MODULE_KEYWORDS]
+    elif exam_type in ('行测/职测', '行测', '职测', None):
+        keyword_sets = [XINGCE_MODULE_KEYWORDS, GONGJI_MODULE_KEYWORDS]
+    else:
+        keyword_sets = [XINGCE_MODULE_KEYWORDS, GONGJI_MODULE_KEYWORDS]
+
     for name in keypoint_names:
         matched = False
-        for module, keywords in MODULE_KEYWORDS.items():
-            for kw in keywords:
-                if kw in name:
-                    result[module].append(name)
-                    matched = True
+        for keywords_dict in keyword_sets:
+            for module, keywords in keywords_dict.items():
+                for kw in keywords:
+                    if kw in name:
+                        result[module].append(name)
+                        matched = True
+                        break
+                if matched:
                     break
             if matched:
                 break
         if not matched:
-            result["其他"].append(name)
+            result["未归类"].append(name)
 
     return dict(result)
 
@@ -878,12 +894,12 @@ def process_report_for_init(
         exam_type=exam_type,
     )
 
-    # 归类知识点 → 模块
+    # 归类知识点 → 模块（按考试类型选词库）
     all_kp_names = []
     for q in questions:
         for kp in q.get('keypoints', []):
             all_kp_names.append(kp.get('name', ''))
-    module_map = classify_module(list(set(all_kp_names)))
+    module_map = classify_module(list(set(all_kp_names)), exam_type=exam_type)
 
     # 构建反向索引：知识点名 → 模块名
     name_to_module = {}
@@ -1223,6 +1239,10 @@ def diagnose_report_errors(db, report_path: str, cancel_event=None):
     """
     from .llm import diagnose_error_batch
 
+    # 获取考试类型
+    exam_rec = db.get_exam_by_path(report_path)
+    exam_type = exam_rec.get("exam_type", "行测/职测") if exam_rec else "行测/职测"
+
     # 加载用户能力画像（用于个性化诊断）
     user_profile = generate_user_profile(db)
 
@@ -1256,7 +1276,7 @@ def diagnose_report_errors(db, report_path: str, cancel_event=None):
         # 推断模块和题型（用于批量诊断和整体分析）
         kps = rq.get('keypoints', [])
         kp_names = [k.get('name', '') for k in kps]
-        mod_map = classify_module(list(set(kp_names))) if kp_names else {}
+        mod_map = classify_module(list(set(kp_names)), exam_type=exam_type) if kp_names else {}
         mod = next(iter(mod_map.keys()), '') if mod_map else ''
         qtype = classify_question_type(kp_names[0] if kp_names else '', mod) if kp_names else mod
         to_diagnose.append({**rq, 'question_key_db': q.get('question_key', ''), 'module': mod, 'question_type': qtype})
@@ -1452,11 +1472,15 @@ def generate_exam_summary(db, report_path: str, diagnoses: list[dict], user_prof
     # ── 模块→题型粒度分析（含全站正确率对比）──
     # 对每道题归类到 module + question_type
     qtype_stats: dict = {}  # key=(module, qtype) → {total, correct, global_acc_sum, global_acc_count}
+    # 获取考试类型
+    exam_rec = db.get_exam_by_path(report_path)
+    exam_type = exam_rec.get("exam_type", "行测/职测") if exam_rec else "行测/职测"
+
     for q in questions:
         kps = q.get('keypoints', [])
         kp_names = [k.get('name', '') for k in kps]
-        mod_map = classify_module(list(set(kp_names))) if kp_names else {}
-        mod = next(iter(mod_map.keys()), '其他') if mod_map else '其他'
+        mod_map = classify_module(list(set(kp_names)), exam_type=exam_type) if kp_names else {}
+        mod = next(iter(mod_map.keys()), '未归类') if mod_map else '未归类'
         qtype = classify_question_type(kp_names[0] if kp_names else '', mod) if kp_names else mod
 
         key = (mod, qtype)
