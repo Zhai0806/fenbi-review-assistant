@@ -40,6 +40,32 @@ EXAM_TYPE_CONFIG = {
 }
 
 
+def detect_question_format(q: dict) -> str:
+    """根据题目原始数据结构检测题型格式（单选/多选/判断/填空/写作）。
+
+    Args:
+        q: 原始题目 dict，含 options, correct_answer, content
+
+    Returns:
+        str: '单选' | '多选' | '判断' | '填空' | '写作'
+    """
+    opts = q.get('options', [])
+    ca = str(q.get('correct_answer', '')).strip()
+    content = q.get('content', '')
+    n_opts = len(opts)
+
+    if n_opts == 0:
+        if '（' in content and '）' in content:
+            return '填空'
+        return '写作'
+    if n_opts == 2:
+        return '判断'
+    # 多选：答案字符串长度>1，或包含逗号分隔
+    if len(ca) > 1 or ',' in ca:
+        return '多选'
+    return '单选'
+
+
 def detect_exam_type(exam_name: str) -> str:
     """根据试卷名称自动识别考试类型。
 
@@ -952,6 +978,9 @@ def process_report_for_init(
             time_spent, mod_avg, global_avg_time, mod_count
         )
 
+        # 题型格式（单选/多选/判断/填空/写作）
+        q_format = detect_question_format(q)
+
         # 写入 question_analysis
         db.upsert_question_analysis({
             'report_key': file_path,
@@ -959,6 +988,7 @@ def process_report_for_init(
             'is_correct': is_correct,
             'time_spent_sec': time_spent,
             'global_correct_ratio': global_ratio,
+            'question_format': q_format,
             'is_guessed_correct': guessed,
             'is_time_anomaly': is_time_anom,
             'user_marked': q.get('user_marked', False),

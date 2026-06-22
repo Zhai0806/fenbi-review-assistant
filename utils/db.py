@@ -250,7 +250,14 @@ class KnowledgeDB:
 
         # 兼容已有数据库：添加 exam_type 列
         try:
-            cursor.execute("ALTER TABLE exam_records ADD COLUMN exam_type TEXT DEFAULT '行测'")
+            cursor.execute("ALTER TABLE exam_records ADD COLUMN exam_type TEXT DEFAULT '行测/职测'")
+            self.conn.commit()
+        except sqlite3.OperationalError:
+            pass  # 列已存在
+
+        # 兼容已有数据库：添加 question_format 列
+        try:
+            cursor.execute("ALTER TABLE question_analysis ADD COLUMN question_format TEXT DEFAULT '单选'")
             self.conn.commit()
         except sqlite3.OperationalError:
             pass  # 列已存在
@@ -631,7 +638,7 @@ class KnowledgeDB:
             updatable = ['error_type', 'is_guessed_correct', 'is_time_anomaly',
                          'consecutive_error_group', 'user_marked', 'user_note', 'source',
                          'your_answer', 'correct_answer', 'global_correct_ratio',
-                         'time_spent_sec', 'difficulty']
+                         'time_spent_sec', 'difficulty', 'question_format']
             sets = []
             values = []
             for k in updatable:
@@ -648,7 +655,8 @@ class KnowledgeDB:
             fields = ['report_key', 'question_key', 'is_correct', 'time_spent_sec',
                       'global_correct_ratio', 'error_type', 'is_guessed_correct',
                       'is_time_anomaly', 'consecutive_error_group', 'user_marked',
-                      'your_answer', 'correct_answer', 'difficulty', 'user_note', 'source']
+                      'your_answer', 'correct_answer', 'difficulty', 'user_note', 'source',
+                      'question_format']
             values = [data.get(f) for f in fields]
             placeholders = ', '.join(['?'] * len(fields))
             cursor.execute(

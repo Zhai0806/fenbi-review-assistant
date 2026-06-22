@@ -111,6 +111,7 @@ def get_exam(exam_id: int, db=Depends(get_db)):
                 "correct_answer": q.get("correct_answer", ""),
                 "is_correct": q.get("is_correct", False),
                 "time_sec": q.get("time_spent_sec"),
+                "question_format": q.get("question_format", "单选"),
                 "global_ratio": q.get("global_correct_ratio") or 0,
                 "is_guessed": q.get("is_guessed_correct", False),
                 "is_time_anomaly": q.get("is_time_anomaly", False),
