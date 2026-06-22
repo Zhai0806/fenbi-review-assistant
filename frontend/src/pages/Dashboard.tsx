@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Card, Row, Col, Statistic, Table, Tag, Input, Button, Collapse, message, Space } from "antd";
-import { FileTextOutlined, CheckCircleOutlined, ClockCircleOutlined, DownloadOutlined } from "@ant-design/icons";
+import { Card, Row, Col, Statistic, Table, Tag, Input, Button, Collapse, message, Space, Popconfirm } from "antd";
+import { FileTextOutlined, CheckCircleOutlined, ClockCircleOutlined, DownloadOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
 
@@ -88,6 +88,11 @@ export default function Dashboard() {
           { title: "题量", dataIndex: "total", width: 80 },
           { title: "正确率", width: 100, render: (_: any, r: any) => <Tag color={r.correct / r.total > 0.65 ? "green" : "orange"}>{(r.correct / r.total * 100).toFixed(0)}%</Tag> },
           { title: "类型", dataIndex: "type", width: 80 },
+          { title: "", width: 50, render: (_: any, r: any) => (
+            <Popconfirm title="确定删除？" onConfirm={(e) => { e?.stopPropagation(); api.delete(`/exams/${r.id}`).then(() => api.get("/exams").then((res) => { setExams(res.data); message.success("已删除"); })); }} onCancel={(e) => e?.stopPropagation()} okText="删除" cancelText="取消">
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={(e) => e.stopPropagation()} />
+            </Popconfirm>
+          )},
         ]}
       />
     </div>

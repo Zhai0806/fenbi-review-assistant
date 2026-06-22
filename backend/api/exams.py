@@ -34,6 +34,17 @@ def list_exams(db=Depends(get_db)):
     ]
 
 
+@router.delete("/exams/{exam_id}")
+def delete_exam(exam_id: int, db=Depends(get_db)):
+    """删除一场考试及其关联数据。"""
+    exams = db.get_exam_records()
+    exam = next((e for e in exams if e["id"] == exam_id), None)
+    if not exam:
+        return {"error": "exam not found"}
+    db.delete_exam(exam_id)
+    return {"ok": True, "deleted": exam.get("exam_name", "")[:30]}
+
+
 @router.get("/exams/{exam_id}")
 def get_exam(exam_id: int, db=Depends(get_db)):
     """获取单份模考详情"""

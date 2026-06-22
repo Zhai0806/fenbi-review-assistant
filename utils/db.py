@@ -608,6 +608,19 @@ class KnowledgeDB:
         row = cursor.fetchone()
         return dict(row) if row else None
 
+    def delete_exam(self, exam_id: int):
+        """删除一场考试及关联的所有数据。"""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT report_path FROM exam_records WHERE id = ?", (exam_id,))
+        row = cursor.fetchone()
+        if not row:
+            return
+        rp = row[0]
+        cursor.execute("DELETE FROM pending_diagnosis WHERE report_path = ?", (rp,))
+        cursor.execute("DELETE FROM question_analysis WHERE report_key = ?", (rp,))
+        cursor.execute("DELETE FROM exam_records WHERE id = ?", (exam_id,))
+        self.conn.commit()
+
     def exam_exists(self, report_path: str) -> bool:
         """检查某份报告是否已入库。"""
         cursor = self.conn.cursor()
