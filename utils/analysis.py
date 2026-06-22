@@ -41,13 +41,13 @@ EXAM_TYPE_CONFIG = {
 
 
 def detect_question_format(q: dict) -> str:
-    """根据题目原始数据结构检测题型格式（单选/多选/判断/填空/写作）。
+    """根据题目原始数据结构检测题型格式（单选/多选/判断/写作）。
 
     Args:
         q: 原始题目 dict，含 options, correct_answer, content
 
     Returns:
-        str: '单选' | '多选' | '判断' | '填空' | '写作'
+        str: '单选' | '多选' | '判断' | '写作'
     """
     opts = q.get('options', [])
     ca = str(q.get('correct_answer', '')).strip()
@@ -55,8 +55,10 @@ def detect_question_format(q: dict) -> str:
     n_opts = len(opts)
 
     if n_opts == 0:
-        if '（' in content and '）' in content:
-            return '填空'
+        # 判断题：无选项但 correct_answer 是 0(错) 或 1(对)
+        if ca in ('0', '1'):
+            return '判断'
+        # 写作/简答：无选项且无答案
         return '写作'
     if n_opts == 2:
         return '判断'

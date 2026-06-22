@@ -415,7 +415,7 @@ function Q(q: any, noteKeys: Record<string, boolean>, setNoteKeys: any, diagMap:
     <div id={q.key} style={{ marginBottom: 20, padding: "12px 0", borderBottom: "1px solid #eee", textAlign: "left" }}>
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>
         <span style={{ marginRight: 8 }}>{q.is_correct ? "✅" : "❌"}</span>第{q._gi || q._mi || "?"}题
-        {q.question_format && q.question_format !== '单选' && <Tag color={q.question_format === '多选' ? 'orange' : q.question_format === '判断' ? 'cyan' : q.question_format === '写作' ? 'purple' : 'default'} style={{ marginRight: 4, fontSize: 11 }}>{q.question_format}</Tag>}
+        {q.question_format && q.question_format !== '单选' && <Tag color={q.question_format === '多选' ? 'orange' : q.question_format === '判断' ? 'cyan' : 'purple'} style={{ marginRight: 4, fontSize: 11 }}>{q.question_format}</Tag>}
         {hasNote(q) && <span style={{ fontSize: 12, color: "#999", marginLeft: 4 }}>📝</span>}
       </div>
       <div style={{ fontSize: 15, marginBottom: 8, lineHeight: 1.8 }}
