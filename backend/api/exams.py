@@ -70,13 +70,12 @@ def get_exam(exam_id: int, db=Depends(get_db)):
         if isinstance(data, dict):
             mats = data.get("materials", [])
             materials = [{"id": m.get("id", 0), "globalId": m.get("globalId", ""), "content": m.get("content", "")} for m in mats if isinstance(m, dict)]
-            # 注入 materialKeys + 模块分类（从 knowledge_points 查已分类的结果）
+            # 注入 materialKeys + 模块分类（按考试类型实时分类，不依赖全局扁平字典）
             q_list = data.get("questions", [])
             q_map = {q.get("key", ""): q for q in q_list if isinstance(q, dict)}
-            # 预加载知识点→模块映射（DB已有，不再实时分类）
-            cur = db.conn.cursor()
-            cur.execute("SELECT point_name, module FROM knowledge_points")
-            kp_to_mod = {r[0]: r[1] for r in cur.fetchall()}
+            # 用 classify_module 按考试类型正确分类
+            from utils.analysis import classify_module
+            exam_type = exam.get("exam_type", "行测/职测")
 
             for qi, q in enumerate(questions):
                 rq = q_map.get(q["question_key"], {})
@@ -88,16 +87,11 @@ def get_exam(exam_id: int, db=Depends(get_db)):
                     if acc and isinstance(acc[0], dict):
                         opts = acc[0].get("options", [])
                 q["raw_options"] = opts
-                # 从 DB 查模块（多数投票）
+                # 模块分类——按考试类型选词库，公基题不会被行测模块抢走
                 kps = rq.get("keypoints", [])
-                from collections import Counter as _Ct
-                mod_votes = _Ct()
-                for kp in kps:
-                    name = kp.get("name", "") if isinstance(kp, dict) else str(kp)
-                    m = kp_to_mod.get(name, "其他")
-                    if m != "其他":
-                        mod_votes[m] += 1
-                q["module"] = mod_votes.most_common(1)[0][0] if mod_votes else "其他"
+                kp_names = [k.get("name", "") if isinstance(k, dict) else str(k) for k in kps]
+                mm = classify_module(list(set(kp_names)), exam_type=exam_type) if kp_names else {}
+                q["module"] = next(iter(mm.keys()), "未归类") if mm else "未归类"
                 q["index"] = qi + 1  # 现在 qi 是基于题号排序后的顺序
                 q["status"] = rq.get("status", 0)
                 q["_qnum"] = _qnum(q)  # 源题号

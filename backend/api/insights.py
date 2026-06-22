@@ -44,7 +44,7 @@ def exams_compare(a: int = Query(...), b: int = Query(...), db=Depends(get_db)):
 
     from collections import defaultdict
 
-    def mod_acc(rp):
+    def mod_acc(rp, exam_type):
         if not os.path.exists(rp):
             return {}
         with open(rp, "r", encoding="utf-8") as f:
@@ -59,15 +59,15 @@ def exams_compare(a: int = Query(...), b: int = Query(...), db=Depends(get_db)):
             if not names:
                 continue
             from utils.analysis import classify_module
-            mm = classify_module(list(set(names)))
-            mod = next(iter(mm.keys()), "其他") if mm else "其他"
+            mm = classify_module(list(set(names)), exam_type=exam_type)
+            mod = next(iter(mm.keys()), "未归类") if mm else "未归类"
             mods[mod][0] += 1
             if q.get("status") == 1:
                 mods[mod][1] += 1
         return {m: c1 / max(c0, 1) for m, (c0, c1) in mods.items() if c0 > 0}
 
-    a1 = mod_acc(e1["report_path"])
-    a2 = mod_acc(e2["report_path"])
+    a1 = mod_acc(e1["report_path"], t1)
+    a2 = mod_acc(e2["report_path"], t2)
     all_mods = sorted(set(list(a1.keys()) + list(a2.keys())))
 
     return {
@@ -126,8 +126,9 @@ def exam_trend(db=Depends(get_db)):
             kps = rq.get("keypoints", [])
             names = [k.get("name", "") for k in kps]
             from utils.analysis import classify_module
-            mm = classify_module(list(set(names))) if names else {}
-            mod = next(iter(mm.keys()), "其他") if mm else "其他"
+            et = exam.get("exam_type", "行测/职测")
+            mm = classify_module(list(set(names)), exam_type=et) if names else {}
+            mod = next(iter(mm.keys()), "未归类") if mm else "未归类"
 
             if mod not in mod_counts: mod_counts[mod] = [0, 0]
             mod_counts[mod][0] += 1
