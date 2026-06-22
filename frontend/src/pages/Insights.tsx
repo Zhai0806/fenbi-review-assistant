@@ -5,8 +5,7 @@ import { marked } from "marked";
 import api from "../api/client";
 
 const LOGIC_MODS = ["言语理解与表达", "数量关系", "判断推理", "资料分析"];
-const MEMORY_MODS = ["政治理论", "常识判断"];
-const GONGJI_MODS = ["时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
+const MEMORY_MODS = ["政治理论", "常识判断", "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "未归类"];
 const COLORS: Record<string, string> = { "言语理解与表达": "#1a73e8", "数量关系": "#e53935", "判断推理": "#4caf50", "资料分析": "#ff9800", "政治理论": "#9c27b0", "常识判断": "#00bcd4" };
 
 export default function Insights() {
@@ -18,8 +17,8 @@ export default function Insights() {
   const [trendData, setTrendData] = useState<any[]>([]);
   const [contra, setContra] = useState<any>({});
   const [loading, setLoading] = useState(true);
-  const [cat, setCat] = useState<"logic" | "memory" | "gongji">("logic");
-  const activeMods = cat === "logic" ? LOGIC_MODS : cat === "memory" ? MEMORY_MODS : GONGJI_MODS;
+  const [cat, setCat] = useState<"logic" | "memory">("logic");
+  const activeMods = cat === "logic" ? LOGIC_MODS : MEMORY_MODS;
 
   useEffect(() => {
     Promise.all([
@@ -53,8 +52,8 @@ export default function Insights() {
     <div>
       <h2>📊 知识洞察</h2>
       <Button type={cat === "memory" ? "primary" : "default"}
-        onClick={() => setCat(cat === "logic" ? "memory" : cat === "memory" ? "gongji" : "logic")} style={{ marginBottom: 12 }}>
-        {cat === "logic" ? "📐 逻辑模块" : cat === "memory" ? "📚 知识模块" : "🏛 公基"}
+        onClick={() => setCat(cat === "logic" ? "memory" : "logic")} style={{ marginBottom: 12 }}>
+        {cat === "logic" ? "📐 逻辑模块" : "📚 知识模块"}
       </Button>
       <Tabs items={[
         {

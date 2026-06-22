@@ -8,9 +8,8 @@ import api from "../api/client";
 const MOD_ORDER = ["政治理论", "常识判断", "言语理解与表达", "数量关系", "判断推理", "资料分析",
   "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
 const LOGIC_MODS = ["言语理解与表达", "数量关系", "判断推理", "资料分析"];
-const MEMORY_MODS = ["政治理论", "常识判断"];
-const GONGJI_MODS = ["时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
-const ALL_CAT_MODS = [...LOGIC_MODS, ...MEMORY_MODS, ...GONGJI_MODS];
+const MEMORY_MODS = ["政治理论", "常识判断", "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "未归类"];
+const ALL_CAT_MODS = [...LOGIC_MODS, ...MEMORY_MODS];
 
 function idxToL(i: string | number) {
   return { "0": "A", "1": "B", "2": "C", "3": "D" }[String(i)] || String(i);
@@ -28,8 +27,8 @@ export default function ExamReview() {
   const [diagnosing, setDiagnosing] = useState(false);
   const [examSummary, setExamSummary] = useState("");
   const [viewMode, setViewMode] = useState<"review" | "diagnose">("review");
-  const [catMode, setCatMode] = useState<"logic" | "memory" | "gongji">("logic");
-  const activeMods = catMode === "logic" ? LOGIC_MODS : catMode === "memory" ? MEMORY_MODS : GONGJI_MODS;
+  const [catMode, setCatMode] = useState<"logic" | "memory">("logic");
+  const activeMods = catMode === "logic" ? LOGIC_MODS : MEMORY_MODS;
   const qRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const diagRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const diagAbortRef = useRef<AbortController | null>(null);
@@ -166,10 +165,8 @@ export default function ExamReview() {
           <Button icon={<SearchOutlined />} type={viewMode === "diagnose" ? "primary" : "default"} onClick={() => setViewMode("diagnose")}>
             诊断总览{pDiags.length > 0 && <Tag color="red" style={{ marginLeft: 4 }}>{pDiags.length}</Tag>}
           </Button>
-          <Button
-            type={catMode === "logic" ? "primary" : "default"}
-            onClick={() => setCatMode(catMode === "gongji" ? "logic" : catMode === "memory" ? "gongji" : "memory")}>
-            {catMode === "logic" ? "📐 逻辑模块" : catMode === "memory" ? "📚 知识模块" : "🏛 公基"}
+          <Button type={catMode === "memory" ? "primary" : "default"} onClick={() => setCatMode(catMode === "logic" ? "memory" : "logic")}>
+            {catMode === "logic" ? "📐 逻辑模块" : "📚 知识模块"}
           </Button>
           {diagnosing ? (
             <Button danger onClick={cancelDiagnose} size="small">⏹ 取消诊断</Button>
