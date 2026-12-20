@@ -45,6 +45,17 @@ def delete_exam(exam_id: int, db=Depends(get_db)):
     return {"ok": True, "deleted": exam.get("exam_name", "")[:30]}
 
 
+@router.post("/exams/reset")
+def reset_all_exams(db=Depends(get_db)):
+    """清空所有模考数据（考试记录 + 题目分析 + 诊断 + 知识点统计）。
+
+    用于重新初始化知识库。笔记和申论数据不受影响。
+    """
+    count = len(db.get_exam_records())
+    db.reset_all_exam_data()
+    return {"ok": True, "deleted_count": count}
+
+
 @router.get("/exams/{exam_id}")
 def get_exam(exam_id: int, db=Depends(get_db)):
     """获取单份模考详情"""
@@ -70,13 +81,17 @@ def get_exam(exam_id: int, db=Depends(get_db)):
         if isinstance(data, dict):
             mats = data.get("materials", [])
             materials = [{"id": m.get("id", 0), "globalId": m.get("globalId", ""), "content": m.get("content", "")} for m in mats if isinstance(m, dict)]
-            # 注入 materialKeys + 模块分类（按考试类型实时分类，不依赖全局扁平字典）
+            # 注入 materialKeys + 模块分类（按粉笔官方分类树，回退到关键词匹配）
             q_list = data.get("questions", [])
             q_map = {q.get("key", ""): q for q in q_list if isinstance(q, dict)}
-            # 用 classify_module 按考试类型正确分类
-            from utils.analysis import classify_module
             exam_type = exam.get("exam_type", "行测/职测")
 
+            # 加载粉笔官方分类树
+            from utils.analysis import classify_by_fenbi, build_fenbi_classifier, load_fenbi_tree, classify_module
+            fenbi_tree = load_fenbi_tree(exam["report_path"])
+            fenbi_map = build_fenbi_classifier(fenbi_tree) if fenbi_tree else {}
+
+            prev_module = None
             for qi, q in enumerate(questions):
                 rq = q_map.get(q["question_key"], {})
                 q["materialKeys"] = rq.get("materialKeys", [])
@@ -87,12 +102,24 @@ def get_exam(exam_id: int, db=Depends(get_db)):
                     if acc and isinstance(acc[0], dict):
                         opts = acc[0].get("options", [])
                 q["raw_options"] = opts
-                # 模块分类——按考试类型选词库，公基题不会被行测模块抢走
+
+                # 模块 + 题型分类：优先粉笔官方树，回退关键词
                 kps = rq.get("keypoints", [])
                 kp_names = [k.get("name", "") if isinstance(k, dict) else str(k) for k in kps]
-                mm = classify_module(list(set(kp_names)), exam_type=exam_type) if kp_names else {}
-                q["module"] = next(iter(mm.keys()), "未归类") if mm else "未归类"
-                q["index"] = qi + 1  # 现在 qi 是基于题号排序后的顺序
+                if fenbi_map:
+                    mod, qtype = classify_by_fenbi(
+                        list(set(kp_names)), fenbi_map,
+                        neighbor_mod=prev_module, exam_type=exam_type,
+                        source=rq.get("source", ""),
+                    )
+                else:
+                    mm = classify_module(list(set(kp_names)), exam_type=exam_type) if kp_names else {}
+                    mod = next(iter(mm.keys()), "未归类") if mm else "未归类"
+                    qtype = mod
+                q["module"] = mod
+                q["question_type"] = qtype
+                prev_module = mod
+                q["index"] = qi + 1
                 q["status"] = rq.get("status", 0)
                 q["_qnum"] = _qnum(q)  # 源题号
     except Exception:
@@ -102,6 +129,7 @@ def get_exam(exam_id: int, db=Depends(get_db)):
         "id": exam["id"],
         "name": exam["exam_name"],
         "date": exam["exam_date"],
+        "type": exam.get("exam_type", "行测/职测"),
         "total": exam["total_questions"],
         "correct": exam["correct_questions"],
         "time_sec": exam["total_time_sec"],
@@ -127,6 +155,7 @@ def get_exam(exam_id: int, db=Depends(get_db)):
                 "status": q.get("status", 0),
                 "index": q.get("index", 0),
                 "module": q.get("module", "其他"),
+                "question_type": q.get("question_type", q.get("module", "")),
                 "_qnum": q.get("_qnum", 0),
             }
             for q in questions

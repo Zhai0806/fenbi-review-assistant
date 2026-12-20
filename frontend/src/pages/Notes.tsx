@@ -56,7 +56,7 @@ export default function Notes() {
 
   return (
     <div>
-      <h2>📝 笔记链接</h2>
+      <div className="page-head"><div><h2>笔记链接</h2><p>备考笔记 · 常用链接 · 报告</p></div></div>
       <Tabs items={[
         {
           key: "notes", label: "📝 笔记",
@@ -96,8 +96,8 @@ export default function Notes() {
         },
         {
           key: "reports", label: "📊 报告",
-          children: <div style={{ display: "flex", gap: 16, height: "calc(100vh - 200px)" }}>
-            <div style={{ width: 260, borderRight: "1px solid #eee", overflow: "auto" }}>
+          children: <div className="stack-col" style={{ display: "flex", gap: 16, height: "calc(100vh - 200px)" }}>
+            <div className="report-list" style={{ width: 260, borderRight: "1px solid #eee", overflow: "auto" }}>
               <List dataSource={reports} size="small"
                 renderItem={(r: any) => (
                   <List.Item style={{ cursor: "pointer", padding: "6px 8px" }}

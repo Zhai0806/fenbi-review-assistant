@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UI 方案 B · 墨绿学院风</title>
+<style>
+  :root{
+    --bg:#f5f2ea; --surface:#fffdf8; --ink:#26251f; --muted:#7d7464; --line:#e8e0cf;
+    --primary:#1f5c4a; --primary-weak:#e7f0ec; --brass:#b98b3f; --brass-weak:#f7eed9;
+    --ok:#2f7d4f; --ok-weak:#e9f4ec; --bad:#b3403a; --bad-weak:#f9e9e7;
+    --radius:12px; --shadow:0 2px 0 rgba(60,48,28,.04), 0 10px 28px rgba(72,58,35,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(circle at 15% 10%, #faf7ef 0%, #efe9db 60%, #e9e1cf 100%);
+    color:var(--ink); -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;cursor:pointer}
+  .serif{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif}
+
+  .proto-bar{
+    position:sticky; top:0; z-index:99; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:10px 18px; background:rgba(255,253,248,.9); backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+  }
+  .proto-title{font-weight:800; font-size:14px; color:#1d3d32; white-space:nowrap}
+  .proto-title small{display:block; font-weight:500; color:#8b8170; font-size:11px; margin-top:1px}
+  .proto-pages{display:flex; gap:2px; flex-wrap:wrap}
+  .proto-pages button{border:0; background:transparent; padding:6px 10px; border-radius:6px; font-size:12px; color:#6f6656}
+  .proto-pages button.on{background:var(--primary-weak); color:var(--primary); font-weight:700}
+  .proto-device{margin-left:auto; display:flex; gap:2px; background:#ece5d6; border-radius:8px; padding:3px}
+  .proto-device button{border:0; background:transparent; padding:6px 10px; border-radius:6px; font-size:12px; color:#6f6656}
+  .proto-device button.on{background:#fffdf8; color:var(--primary); font-weight:700; box-shadow:0 1px 4px rgba(60,48,28,.12)}
+
+  .stage{display:flex; justify-content:center; padding:22px 18px 34px; min-height:calc(100vh - 58px)}
+  .app{
+    width:100%; max-width:1160px; height:calc(100vh - 104px); min-height:620px;
+    background:var(--bg); border-radius:18px; overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:0 24px 70px rgba(70,56,30,.18); border:1px solid #e8dfcc;
+  }
+  .stage.mobile .app{width:392px; height:812px; max-width:100%; border-radius:42px; border:9px solid #1c1a15; box-shadow:0 30px 80px rgba(50,40,20,.32); position:relative}
+
+  /* PC 顶栏导航 */
+  .topnav{display:flex; align-items:center; gap:6px; padding:14px 22px; background:var(--surface); border-bottom:1px solid var(--line)}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:15px; color:var(--primary); margin-right:18px; white-space:nowrap}
+  .brand .seal{width:32px; height:32px; border-radius:8px; background:var(--primary); color:#f7f1e2; display:flex; align-items:center; justify-content:center; font-size:15px}
+  .topnav .links{display:flex; gap:2px; flex:1}
+  .topnav .links a{text-decoration:none; color:#5f5748; font-size:13px; padding:8px 12px; border-radius:8px}
+  .topnav .links a.on{background:var(--primary-weak); color:var(--primary); font-weight:700}
+  .topnav .who{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted)}
+  .topnav .who .dot{width:28px; height:28px; border-radius:50%; background:var(--brass-weak); color:var(--brass); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:11px}
+
+  .mobile-head{display:none; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5}
+  .mobile-head .mh-title{font-weight:800; font-size:15px; color:var(--primary)}
+  .mobile-head .mh-sub{font-size:11px; color:var(--muted); margin-top:2px}
+
+  .main{flex:1; display:flex; flex-direction:column; overflow:hidden; min-height:0}
+  .content{flex:1; overflow-y:auto; padding:26px 32px 34px; -webkit-overflow-scrolling:touch}
+  .page{display:none; max-width:1040px; margin:0 auto}
+  .page.on{display:block}
+
+  .head-row{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:20px; padding-bottom:14px; border-bottom:2px solid var(--ink)}
+  .head-row h1{margin:0; font-size:26px; letter-spacing:.5px; font-weight:700}
+  .head-row p{margin:5px 0 0; color:var(--muted); font-size:12.5px}
+
+  .btn{border:1px solid var(--ink); border-radius:8px; padding:9px 15px; font-size:13px; font-weight:600; background:transparent; color:var(--ink)}
+  .btn.primary{background:var(--primary); border-color:var(--primary); color:#f8f4e8}
+  .btn.block{width:100%; justify-content:center; text-align:center}
+  .btn.small{padding:6px 11px; font-size:12px}
+
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow)}
+  .card-title{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px}
+  .card-title h3{margin:0; font-size:15px; font-weight:700}
+  .num{font-family:Georgia,"Times New Roman",serif; font-size:26px; line-height:1}
+
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:0; border:1px solid var(--ink); border-radius:12px; overflow:hidden; background:var(--surface); margin-bottom:16px}
+  .stat{padding:16px 18px; border-left:1px solid var(--line)}
+  .stat:first-child{border-left:0}
+  .stat small{display:block; color:var(--muted); font-size:11.5px; margin-bottom:8px}
+  .stat .num b{font-size:13px; font-weight:500; color:var(--muted); margin-left:3px; font-family:-apple-system,sans-serif}
+  .stat .up{font-size:11px; color:var(--ok); font-weight:700; margin-left:6px; font-family:-apple-system,sans-serif}
+  .stat .idx{color:var(--brass); font-size:11px; font-weight:700; letter-spacing:.12em; margin-bottom:6px; display:block}
+
+  .grid-2{display:grid; grid-template-columns:1.05fr .95fr; gap:16px; margin-bottom:16px}
+  .input{flex:1; min-width:0; border:1px solid var(--line); background:#fbf8f0; border-radius:8px; padding:10px 12px; font-size:13px; outline:none; color:var(--ink)}
+  .input:focus{border-color:var(--brass); background:#fffdf8}
+  .fetch-row{display:flex; gap:8px}
+  .hint{color:var(--muted); font-size:11.5px; margin:9px 0 0}
+
+  .review-item{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px dashed var(--line); font-size:12.5px}
+  .review-item:last-child{border-bottom:0}
+  .pill{font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:4px; white-space:nowrap; letter-spacing:.02em}
+  .pill.red{background:var(--bad-weak); color:var(--bad)}
+  .pill.amber{background:var(--brass-weak); color:#8a6422}
+  .pill.green{background:var(--ok-weak); color:var(--ok)}
+  .pill.blue{background:var(--primary-weak); color:var(--primary)}
+
+  .exam-list{display:flex; flex-direction:column}
+  .exam-row{display:grid; grid-template-columns:64px 1fr auto auto 16px; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px solid var(--line); font-size:13px}
+  .exam-row:last-child{border-bottom:0}
+  .exam-row .date{color:var(--muted); font-size:12px; font-family:Georgia,serif}
+  .exam-row .name{font-weight:600}
+  .exam-row .name small{display:block; color:var(--muted); font-weight:400; font-size:11px; margin-top:2px}
+  .exam-row .time{color:var(--muted); font-size:12px}
+  .exam-row .arrow{color:var(--brass); text-align:right}
+
+  .toolbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px}
+  .select{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font-size:13px; font-weight:600}
+  .segmented{display:flex; border:1px solid var(--ink); border-radius:8px; overflow:hidden}
+  .segmented button{border:0; background:transparent; padding:8px 13px; font-size:12.5px; color:var(--ink); border-left:1px solid var(--ink)}
+  .segmented button:first-child{border-left:0}
+  .segmented button.on{background:var(--ink); color:#fbf7ee; font-weight:700}
+  .mod-tabs{display:flex; gap:0; flex-wrap:wrap; margin-bottom:14px; border-bottom:1px solid var(--line)}
+  .mod-tab{padding:9px 14px; font-size:12.5px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px}
+  .mod-tab.on{color:var(--primary); border-bottom-color:var(--primary); font-weight:700}
+
+  .q-top{display:flex; align-items:center; gap:8px; margin-bottom:12px; font-weight:700; font-size:14px}
+  .q-text{font-size:14.5px; line-height:1.9; margin:0 0 14px; font-family:"Songti SC","Noto Serif SC",Georgia,serif}
+  .opts{display:flex; flex-direction:column; gap:8px; margin-bottom:14px}
+  .opt{display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:8px; border:1px solid var(--line); font-size:13px; background:#fdfbf5}
+  .opt .k{width:22px; height:22px; flex:none; border-radius:50%; border:1px solid var(--ink); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center}
+  .opt.correct{border-color:var(--ok); background:var(--ok-weak)}
+  .opt.correct .k{background:var(--ok); border-color:var(--ok); color:#fff}
+  .opt.wrong{border-color:var(--bad); background:var(--bad-weak)}
+  .opt.wrong .k{background:var(--bad); border-color:var(--bad); color:#fff}
+  .opt .flag{margin-left:auto; font-size:10.5px; font-weight:700; white-space:nowrap}
+  .diag{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px}
+  .diag-box{border-left:3px solid; padding:4px 0 4px 12px; font-size:12.5px; line-height:1.75}
+  .diag-box.bad{border-color:var(--bad); color:#7e2f2a}
+  .diag-box.ok{border-color:var(--ok); color:#215b38}
+  .diag-box b{display:block; font-size:11.5px; margin-bottom:2px}
+  .q-meta{color:var(--muted); font-size:11.5px; border-top:1px dashed var(--line); padding-top:10px}
+
+  .filters{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px}
+  .chip{padding:7px 12px; border-radius:6px; border:1px solid var(--line); background:var(--surface); font-size:12px; color:#5f5748}
+  .chip.on{background:var(--primary); border-color:var(--primary); color:#f8f4e8; font-weight:700}
+  .practice-meta{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); margin-bottom:8px}
+  .progress{height:4px; background:#e9e2d3; margin-bottom:16px; overflow:hidden}
+  .progress i{display:block; height:100%; width:30%; background:var(--primary)}
+  .conf{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin:14px 0 16px; flex-wrap:wrap}
+  .conf button{width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--surface); font-size:12px; color:#5f5748}
+  .conf button.on{background:var(--primary); border-color:var(--primary); color:#fff; font-weight:700}
+
+  .module-row{display:grid; grid-template-columns:118px 1fr 44px; align-items:center; gap:10px; font-size:12.5px; margin-bottom:12px}
+  .module-row .bar{height:10px; background:#ece5d6; overflow:hidden}
+  .module-row .bar i{display:block; height:100%; background:repeating-linear-gradient(135deg,var(--primary),var(--primary) 6px,#2c7460 6px,#2c7460 9px)}
+  .module-row .pct{text-align:right; font-weight:700; font-family:Georgia,serif}
+  .contra-tags{display:flex; gap:7px; flex-wrap:wrap; margin-top:12px}
+
+  .chat-wrap{display:flex; flex-direction:column; gap:12px; max-width:760px}
+  .msg{max-width:80%; padding:11px 14px; border-radius:10px; font-size:13px; line-height:1.75; border:1px solid var(--line); background:var(--surface)}
+  .msg.user{align-self:flex-end; background:var(--primary); border-color:var(--primary); color:#f8f4e8}
+  .msg.ai{align-self:flex-start}
+  .chat-input{display:flex; gap:8px; margin-top:6px}
+
+  .bottomnav{display:none}
+  .stage.mobile .topnav{display:none}
+  .stage.mobile .mobile-head{display:flex}
+  .stage.mobile .content{padding:16px 16px 84px}
+  .stage.mobile .head-row h1{font-size:21px}
+  .stage.mobile .stats{grid-template-columns:1fr 1fr; gap:0}
+  .stage.mobile .stat{border-left:0; border-top:1px solid var(--line); padding:14px}
+  .stage.mobile .stat:nth-child(1), .stage.mobile .stat:nth-child(2){border-top:0}
+  .stage.mobile .stat:nth-child(even){border-left:1px solid var(--line)}
+  .stage.mobile .grid-2{grid-template-columns:1fr}
+  .stage.mobile .diag{grid-template-columns:1fr}
+  .stage.mobile .exam-row{grid-template-columns:1fr auto 16px}
+  .stage.mobile .exam-row .date{display:none}
+  .stage.mobile .exam-row .time{display:none}
+  .stage.mobile .toolbar>.select{width:100%}
+  .stage.mobile .bottomnav{
+    display:flex; position:absolute; left:0; right:0; bottom:0; height:64px; padding:6px 8px 10px;
+    background:rgba(255,253,248,.96); border-top:1px solid var(--line); justify-content:space-around;
+  }
+  .stage.mobile .bottomnav button{border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; color:#948a78; padding:4px 8px}
+  .stage.mobile .bottomnav button.on{color:var(--primary); font-weight:700}
+  .stage.mobile .bottomnav svg{width:19px; height:19px}
+
+  @media (max-width:860px){
+    .stats{grid-template-columns:1fr 1fr}
+    .stat{border-left:0; border-top:1px solid var(--line)}
+    .stat:nth-child(1), .stat:nth-child(2){border-top:0}
+    .stat:nth-child(even){border-left:1px solid var(--line)}
+    .grid-2, .diag{grid-template-columns:1fr}
+    .content{padding:18px 16px 28px}
+  }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <div class="proto-title">方案 B · 墨绿学院风<small>沉稳纸感 / 宋体标题 / 顶栏导航</small></div>
+  <div class="proto-pages">
+    <button data-goto="dashboard" class="on">仪表盘</button>
+    <button data-goto="review">模考复盘</button>
+    <button data-goto="wrong">错题本</button>
+    <button data-goto="insights">知识洞察</button>
+    <button data-goto="chat">AI 顾问</button>
+  </div>
+  <div class="proto-device">
+    <button data-device="pc" class="on">💻 PC</button>
+    <button data-device="mobile">📱 手机</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="app">
+    <header class="topnav">
+      <div class="brand"><span class="seal serif">粉</span>粉笔复盘</div>
+      <div class="links">
+        <a href="javascript:void(0)" data-goto="dashboard" class="on">仪表盘</a>
+        <a href="javascript:void(0)" data-goto="review">模考复盘</a>
+        <a href="javascript:void(0)" data-goto="wrong">错题本</a>
+        <a href="javascript:void(0)" data-goto="insights">知识洞察</a>
+        <a href="javascript:void(0)" data-goto="chat">AI 顾问</a>
+        <a href="javascript:void(0)">申论</a>
+        <a href="javascript:void(0)">笔记</a>
+      </div>
+      <div class="who"><span class="dot">备</span>备考人 · 第 12 天</div>
+    </header>
+
+    <div class="mobile-head">
+      <div><div class="mh-title serif">粉笔复盘</div><div class="mh-sub">距离国考还有 48 天</div></div>
+      <span class="pill blue">今日 42min</span>
+    </div>
+
+    <div class="main">
+      <div class="content">
+        <!-- 仪表盘 -->
+        <section class="page on" data-page="dashboard">
+          <div class="head-row">
+            <div><h1 class="serif">仪表盘</h1><p>下午好，备考人 · 已连续学习 12 天 · 今日目标完成 70%</p></div>
+            <button class="btn primary">＋ 抓取模考</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="idx">01</span><small>模考次数</small><div class="num">12 <b>次</b></div></div>
+            <div class="stat"><span class="idx">02</span><small>总题量</small><div class="num">1,560</div></div>
+            <div class="stat"><span class="idx">03</span><small>正确率</small><div class="num">68.5%<span class="up">+4.2%</span></div></div>
+            <div class="stat"><span class="idx">04</span><small>累计用时</small><div class="num">32h 15m</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><h3>抓取新模考</h3></div>
+              <div class="fetch-row"><input class="input" placeholder="粘贴试卷 URL 或 Exam Key" /><button class="btn primary">抓取</button></div>
+              <p class="hint">支持行测 / 职测 / 公基 / 申论，抓取后自动入库分析。</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><h3>间隔复习提醒</h3><span class="pill amber">3 场待复习</span></div>
+              <div class="review-item"><span class="pill red">第 1 天</span><div style="flex:1"><b>2026 国考模考（三）</b><br/><small style="color:var(--muted)">12-19 · 130 题 · 正确率 71%</small></div><span style="color:var(--primary);font-weight:600">复盘 ›</span></div>
+              <div class="review-item"><span class="pill amber">第 3 天</span><div style="flex:1"><b>省考联考模拟（二）</b><br/><small style="color:var(--muted)">12-16 · 120 题 · 正确率 66%</small></div><span style="color:var(--primary);font-weight:600">复盘 ›</span></div>
+              <div class="review-item"><span class="pill blue">第 7 天</span><div style="flex:1"><b>事业单位职测（一）</b><br/><small style="color:var(--muted)">12-12 · 100 题 · 正确率 63%</small></div><span style="color:var(--primary);font-weight:600">复盘 ›</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>最近模考</h3><span style="font-size:12px;color:var(--muted)">共 12 场</span></div>
+            <div class="exam-list">
+              <div class="exam-row"><span class="date">12-19</span><div class="name">2026 国考模考（三）<small>130 题 · 行测</small></div><span class="pill green">71%</span><span class="time">98 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-16</span><div class="name">省考联考模拟（二）<small>120 题 · 行测</small></div><span class="pill amber">66%</span><span class="time">110 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-12</span><div class="name">事业单位职测（一）<small>100 题 · 职测</small></div><span class="pill amber">63%</span><span class="time">90 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-08</span><div class="name">公基综合知识（一）<small>80 题 · 公基</small></div><span class="pill green">74%</span><span class="time">55 分钟</span><span class="arrow">›</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 模考复盘 -->
+        <section class="page" data-page="review">
+          <div class="head-row"><div><h1 class="serif">模考复盘</h1><p>2026 国考模考（三）· 130 题 · 正确率 71%</p></div></div>
+          <div class="toolbar">
+            <div class="select">2026 国考模考（三） ▾</div>
+            <div class="segmented"><button class="on">题目浏览</button><button>诊断总览</button></div>
+            <button class="btn small">AI 诊断</button>
+          </div>
+          <div class="mod-tabs">
+            <span class="mod-tab on">言语理解与表达</span><span class="mod-tab">判断推理</span><span class="mod-tab">资料分析</span><span class="mod-tab">数量关系</span><span class="mod-tab">常识判断</span>
+          </div>
+          <div class="card">
+            <div class="q-top"><span style="color:var(--bad)">✕ 第 12 题</span><span class="pill blue">单选</span><span class="pill red">言语</span></div>
+            <p class="q-text">下列各句中，加点成语使用最恰当的一项是（　）。</p>
+            <div class="opts">
+              <div class="opt correct"><span class="k">A</span><span>相得益彰：两者互相配合，各自的长处更能显现出来。</span><span class="flag" style="color:var(--ok)">正确答案</span></div>
+              <div class="opt wrong"><span class="k">B</span><span>相辅相成：两者互相补充，互相配合。</span><span class="flag" style="color:var(--bad)">你的选择</span></div>
+              <div class="opt"><span class="k">C</span><span>交相辉映：各种光亮、色彩互相映照。</span></div>
+              <div class="opt"><span class="k">D</span><span>珠联璧合：比喻美好的事物结合在一起。</span></div>
+            </div>
+            <div class="diag">
+              <div class="diag-box bad"><b>错因</b>把「相得益彰」和「相辅相成」当成同义词，忽略了「相得益彰」强调配合后各自长处更显著。</div>
+              <div class="diag-box ok"><b>对策</b>先圈出题干里的搭配对象与语境侧重点，再比较近义成语的程度和侧重，别凭语感直接选。</div>
+            </div>
+            <div class="q-meta">你的 B · 正确 A · 全站 42% · 置信度 86% · 用时 48s</div>
+          </div>
+        </section>
+
+        <!-- 错题本 -->
+        <section class="page" data-page="wrong">
+          <div class="head-row"><div><h1 class="serif">错题本</h1><p>跨考聚合错题 · 共 218 道</p></div></div>
+          <div class="filters">
+            <button class="chip on">全部</button><button class="chip">政治理论</button><button class="chip">常识判断</button><button class="chip">言语理解</button><button class="chip">数量关系</button><button class="chip">判断推理</button><button class="chip">资料分析</button>
+          </div>
+          <div class="card">
+            <div class="practice-meta"><span>第 3 / 10 题</span><span>01:12 · 正确 2 / 3</span></div>
+            <div class="progress"><i></i></div>
+            <div class="q-top"><span>第 3 题</span><span class="pill blue">言语理解与表达</span><span class="pill blue">2026 国考模考（三）</span></div>
+            <p class="q-text">依次填入画横线部分最恰当的一项是：科技与人文_______，共同推动社会向前发展。</p>
+            <div class="opts">
+              <div class="opt"><span class="k">A</span><span>相得益彰</span></div>
+              <div class="opt"><span class="k">B</span><span>相辅相成</span></div>
+              <div class="opt"><span class="k">C</span><span>交相辉映</span></div>
+              <div class="opt"><span class="k">D</span><span>珠联璧合</span></div>
+            </div>
+            <div class="conf"><span>你有多少把握？</span><button>1</button><button>2</button><button class="on">3</button><button>4</button><button>5</button></div>
+            <button class="btn primary block">提交答案</button>
+          </div>
+        </section>
+
+        <!-- 知识洞察 -->
+        <section class="page" data-page="insights">
+          <div class="head-row"><div><h1 class="serif">知识洞察</h1><p>从数据里找到最该花时间的那个点</p></div></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><h3>各模块正确率</h3><span class="pill blue">逻辑模块</span></div>
+              <div class="module-row"><span>言语理解与表达</span><div class="bar"><i style="width:72%"></i></div><span class="pct">72%</span></div>
+              <div class="module-row"><span>判断推理</span><div class="bar"><i style="width:65%"></i></div><span class="pct">65%</span></div>
+              <div class="module-row"><span>资料分析</span><div class="bar"><i style="width:58%"></i></div><span class="pct">58%</span></div>
+              <div class="module-row"><span>数量关系</span><div class="bar"><i style="width:45%"></i></div><span class="pct">45%</span></div>
+              <div class="module-row"><span>常识判断</span><div class="bar"><i style="width:70%"></i></div><span class="pct">70%</span></div>
+              <div class="module-row"><span>政治理论</span><div class="bar"><i style="width:62%"></i></div><span class="pct">62%</span></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><h3>跨考正确率趋势</h3><span style="font-size:11.5px;color:var(--muted)">最近 6 场</span></div>
+              <svg viewBox="0 0 380 180" style="width:100%;height:auto">
+                <g stroke="#eee6d6" stroke-width="1"><line x1="30" y1="30" x2="360" y2="30"/><line x1="30" y1="70" x2="360" y2="70"/><line x1="30" y1="110" x2="360" y2="110"/><line x1="30" y1="150" x2="360" y2="150"/></g>
+                <polyline fill="none" stroke="#1f5c4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,120 100,108 155,100 210,92 265,78 320,66"/>
+                <polyline fill="none" stroke="#b98b3f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,132 100,128 155,114 210,118 265,104 320,98"/>
+                <polyline fill="none" stroke="#8f6b5a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,144 100,140 155,142 210,130 265,126 320,114"/>
+              </svg>
+              <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px">
+                <span>— 言语</span><span style="color:var(--brass)">— 判断</span><span style="color:#8f6b5a">— 资料</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>当前主要矛盾</h3><span class="pill amber">资料分析</span></div>
+            <p style="margin:0;font-size:13px;line-height:1.9;color:#4a4438">资料分析用时超出预算 <b>1.3 倍</b>，且在全站正确率 62% 的题上正确率仅 35%——这是「个人弱」而不是「题目难」。建议优先补增长率与比重题型，并通过限时单科训练找回节奏。</p>
+            <div class="contra-tags"><span class="pill red">用时超支</span><span class="pill red">个人弱题型</span><span class="pill green">言语保持</span></div>
+          </div>
+        </section>
+
+        <!-- AI 顾问 -->
+        <section class="page" data-page="chat">
+          <div class="head-row"><div><h1 class="serif">AI 备考顾问</h1><p>已读取你的 12 场模考数据</p></div></div>
+          <div class="chat-wrap">
+            <div class="msg user">资料分析总是做不完，还有 48 天该怎么安排？</div>
+            <div class="msg ai">结合你最近 6 场数据看，资料分析平均用时 22 分钟（预算 16 分钟），正确率 58%。建议：<br/>1. 每天 1 组 20 题限时训练（30 分钟）；<br/>2. 主攻增长率与两期比重；<br/>3. 每周一场完整模考检验节奏。</div>
+            <div class="msg user">数量关系要不要放弃？</div>
+            <div class="msg ai">不建议全放弃。你的数量关系正确率 45%，建议采用「10 分钟 5 题」策略，挑工程、行程、排列组合能做则做，其余果断蒙。</div>
+            <div class="chat-input"><input class="input" placeholder="输入你的问题…" /><button class="btn primary">发送</button></div>
+          </div>
+        </section>
+      </div>
+
+      <nav class="bottomnav">
+        <button data-goto="dashboard" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>首页</button>
+        <button data-goto="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>复盘</button>
+        <button data-goto="wrong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/></svg>错题</button>
+        <button data-goto="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>洞察</button>
+        <button data-goto="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg>AI</button>
+      </nav>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  function setPage(p){
+    pages.forEach(function(el){ el.classList.toggle('on', el.dataset.page === p); });
+    document.querySelectorAll('.proto-pages button').forEach(function(b){ b.classList.toggle('on', b.dataset.goto === p); });
+    document.querySelectorAll('.topnav a[data-goto], .bottomnav button[data-goto]').forEach(function(el){ el.classList.toggle('on', el.dataset.goto === p); });
+  }
+  document.querySelectorAll('[data-goto]').forEach(function(el){
+    el.addEventListener('click', function(e){ e.preventDefault(); setPage(el.dataset.goto); });
+  });
+  document.querySelectorAll('.proto-device button').forEach(function(el){
+    el.addEventListener('click', function(){
+      document.querySelectorAll('.proto-device button').forEach(function(b){ b.classList.remove('on'); });
+      el.classList.add('on');
+      stage.classList.toggle('mobile', el.dataset.device === 'mobile');
+    });
+  });
+})();
+</script>
+</body>
+</html>

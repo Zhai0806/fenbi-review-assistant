@@ -85,8 +85,8 @@ export default function AIChat() {
   };
 
   return (
-    <div style={{ display: "flex", height: "calc(100vh - 120px)" }}>
-      <div style={{ width: 220, borderRight: "1px solid #eee", padding: 8 }}>
+    <div className="stack-col chat-pane" style={{ display: "flex", height: "calc(100vh - 120px)" }}>
+      <div className="chat-side" style={{ width: 220, borderRight: "1px solid #eee", padding: 8 }}>
         <Button icon={<PlusOutlined />} block onClick={newConv}>新对话</Button>
         <List dataSource={convs} style={{ marginTop: 8 }} size="small"
           renderItem={(c: any) => (
@@ -102,7 +102,7 @@ export default function AIChat() {
           {messages.map((m: any, i: number) => (
             <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start", margin: "8px 0" }}>
               <div style={{ maxWidth: "70%", padding: "8px 14px", borderRadius: 16,
-                background: m.role === "user" ? "#1a73e8" : "#f0f2f6",
+                background: m.role === "user" ? "#2f6fed" : "#f0f2f6",
                 color: m.role === "user" ? "#fff" : "#333",
                 borderBottomRightRadius: m.role === "user" ? 4 : 16,
                 borderBottomLeftRadius: m.role === "user" ? 16 : 4,

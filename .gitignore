@@ -31,3 +31,22 @@ ngrok_new.zip
 frontend/.vite/
 frontend/dist/
 frontend/node_modules/
+
+# 安装包与本地调试产物
+*.apk
+*.aab
+.workbuddy/
+
+# Android 签名与本地配置
+frontend/android/app/release.keystore
+frontend/android/*.keystore
+frontend/android/keystore.properties
+
+# 本地个人数据/分析产物
+data/fenbi_report.html
+data/fenbi_report.json
+data/extract_*.md
+data/knowledge_profile.md
+data/my_conversation.txt
+data/note_images/
+data/报告.md

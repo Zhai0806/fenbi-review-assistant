@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UI 方案 A · 清爽蓝白</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --surface:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e6ebf5;
+    --primary:#2f6fed; --primary-weak:#eaf1ff; --primary-strong:#1d4ed8;
+    --ok:#16a34a; --ok-weak:#e8f7ee; --bad:#e5484d; --bad-weak:#fdecec;
+    --warn:#b45309; --warn-weak:#fff4df; --radius:18px; --shadow:0 8px 28px rgba(31,56,110,.07);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    background:linear-gradient(160deg,#eef2fa 0%,#e4ebf7 100%);
+    color:var(--ink); -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;cursor:pointer}
+  /* ── 原型工具条 ── */
+  .proto-bar{
+    position:sticky; top:0; z-index:99; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:10px 18px; background:rgba(255,255,255,.86); backdrop-filter:blur(10px);
+    border-bottom:1px solid #dfe6f2;
+  }
+  .proto-title{font-weight:800; font-size:14px; color:#16233d; white-space:nowrap}
+  .proto-title small{display:block; font-weight:500; color:#7a879c; font-size:11px; margin-top:1px}
+  .proto-pages{display:flex; gap:4px; flex-wrap:wrap}
+  .proto-pages button, .proto-device button{
+    border:1px solid transparent; background:transparent; padding:6px 10px; border-radius:8px;
+    font-size:12px; color:#556176;
+  }
+  .proto-pages button.on{background:#eaf1ff; color:var(--primary); font-weight:700}
+  .proto-device{margin-left:auto; display:flex; gap:2px; background:#eef2f9; border-radius:10px; padding:3px}
+  .proto-device button{border-radius:8px}
+  .proto-device button.on{background:#fff; color:var(--primary); font-weight:700; box-shadow:0 1px 4px rgba(30,50,90,.12)}
+
+  /* ── 舞台 & 外壳 ── */
+  .stage{display:flex; justify-content:center; padding:22px 18px 34px; min-height:calc(100vh - 58px)}
+  .app{
+    width:100%; max-width:1180px; height:calc(100vh - 104px); min-height:620px;
+    background:var(--bg); border-radius:24px; overflow:hidden; display:flex;
+    box-shadow:0 24px 70px rgba(30,52,100,.16); border:1px solid rgba(255,255,255,.7);
+  }
+  .stage.mobile .app{
+    width:392px; height:812px; max-width:100%; border-radius:44px; border:9px solid #121a2b;
+    box-shadow:0 30px 80px rgba(15,28,55,.3); position:relative;
+  }
+
+  /* ── 侧边栏（PC）── */
+  .sidebar{width:218px; flex:none; background:var(--surface); border-right:1px solid var(--line); padding:20px 12px; display:flex; flex-direction:column}
+  .brand{display:flex; align-items:center; gap:10px; padding:4px 10px 20px; font-weight:800; color:var(--ink); font-size:15px}
+  .brand .logo{width:34px; height:34px; border-radius:11px; background:linear-gradient(135deg,#4f8bff,#2f6fed); color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; box-shadow:0 4px 12px rgba(47,111,237,.32)}
+  .side-nav{display:flex; flex-direction:column; gap:4px}
+  .side-nav a{display:flex; align-items:center; gap:9px; padding:10px 12px; border-radius:11px; color:#556176; text-decoration:none; font-size:13px}
+  .side-nav a svg{width:17px;height:17px;flex:none}
+  .side-nav a.on{background:var(--primary-weak); color:var(--primary); font-weight:700}
+  .side-nav a:hover{background:#f3f6fc}
+  .side-foot{margin-top:auto; padding:12px; border-radius:12px; background:linear-gradient(135deg,#eaf1ff,#f6f9ff); color:#3a5a9f; font-size:11px; line-height:1.6}
+
+  .main{flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden}
+  .mobile-head{display:none}
+  .content{flex:1; overflow-y:auto; padding:22px 26px 30px; -webkit-overflow-scrolling:touch}
+  .page{display:none}
+  .page.on{display:block}
+
+  /* ── 标题 ── */
+  .head-row{display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:18px}
+  .head-row h1{margin:0; font-size:21px; letter-spacing:-.2px}
+  .head-row p{margin:4px 0 0; color:var(--muted); font-size:12.5px}
+
+  .btn{border:0; border-radius:11px; padding:9px 14px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; gap:6px; background:#eef2f9; color:#42526b}
+  .btn.primary{background:linear-gradient(135deg,#4a83ff,#2f6fed); color:#fff; box-shadow:0 6px 16px rgba(47,111,237,.3)}
+  .btn.block{width:100%; justify-content:center; padding:12px}
+  .btn.ghost{background:#fff; border:1px solid var(--line); color:#42526b}
+
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow)}
+  .card-title{display:flex; justify-content:space-between; align-items:center; margin-bottom:12px}
+  .card-title h3{margin:0; font-size:14px; font-weight:700}
+
+  /* ── 仪表盘 ── */
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px}
+  .stat{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px 15px; box-shadow:var(--shadow)}
+  .stat small{display:block; color:var(--muted); font-size:11.5px; margin-bottom:6px}
+  .stat b{font-size:22px; letter-spacing:-.4px}
+  .stat .up{font-size:11px; color:var(--ok); font-weight:700; margin-left:5px}
+  .stat-ico{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;font-size:14px;background:var(--primary-weak);color:var(--primary)}
+
+  .grid-2{display:grid; grid-template-columns:1.05fr .95fr; gap:14px; margin-bottom:14px}
+  .fetch-row{display:flex; gap:8px}
+  .input{flex:1; min-width:0; border:1px solid var(--line); background:#f8faff; border-radius:11px; padding:10px 12px; font-size:13px; outline:none}
+  .input:focus{border-color:#a9c4ff; background:#fff}
+  .hint{color:var(--muted); font-size:11.5px; margin:9px 0 0}
+
+  .review-item{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px dashed var(--line); font-size:12.5px}
+  .review-item:last-child{border-bottom:0}
+  .pill{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:999px; white-space:nowrap}
+  .pill.red{background:var(--bad-weak); color:var(--bad)}
+  .pill.amber{background:var(--warn-weak); color:var(--warn)}
+  .pill.green{background:var(--ok-weak); color:var(--ok)}
+  .pill.blue{background:var(--primary-weak); color:var(--primary)}
+  .review-item b{font-size:12.5px; font-weight:600}
+  .review-item small{display:block; color:var(--muted); font-size:11px; margin-top:1px}
+  .review-item .go{margin-left:auto; color:var(--primary); font-size:12px; font-weight:600; background:none; border:0}
+
+  .exam-list{display:flex; flex-direction:column}
+  .exam-row{display:grid; grid-template-columns:54px 1fr auto auto 20px; align-items:center; gap:12px; padding:11px 4px; border-bottom:1px solid var(--line); font-size:13px}
+  .exam-row:last-child{border-bottom:0}
+  .exam-row .date{color:var(--muted); font-size:12px}
+  .exam-row .name{font-weight:600}
+  .exam-row .name small{display:block; color:var(--muted); font-weight:400; font-size:11px; margin-top:2px}
+  .exam-row .acc{font-weight:800; font-size:12.5px}
+  .exam-row .arrow{color:#9aa7bc; font-size:16px; text-align:right}
+
+  /* ── 模考复盘 ── */
+  .toolbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px}
+  .select{background:#fff; border:1px solid var(--line); border-radius:11px; padding:9px 12px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px}
+  .segmented{display:flex; background:#e9eef8; padding:3px; border-radius:11px; gap:2px}
+  .segmented button{border:0; background:transparent; padding:7px 12px; border-radius:9px; font-size:12.5px; color:#5a6a85}
+  .segmented button.on{background:#fff; color:var(--primary); font-weight:700; box-shadow:0 1px 4px rgba(30,50,90,.1)}
+  .mod-tabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+  .mod-tab{padding:7px 13px; border-radius:999px; background:#fff; border:1px solid var(--line); font-size:12.5px; color:#5a6a85}
+  .mod-tab.on{background:var(--primary); border-color:var(--primary); color:#fff; font-weight:700}
+
+  .q-top{display:flex; align-items:center; gap:8px; margin-bottom:10px; font-weight:700; font-size:14px}
+  .q-text{font-size:14px; line-height:1.85; margin:0 0 12px}
+  .opts{display:flex; flex-direction:column; gap:8px; margin-bottom:12px}
+  .opt{display:flex; align-items:flex-start; gap:9px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); font-size:13px; background:#fbfcff}
+  .opt .k{width:22px; height:22px; flex:none; border-radius:7px; background:#eef2f9; color:#566580; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center}
+  .opt.correct{border-color:#a9e3bf; background:var(--ok-weak)}
+  .opt.correct .k{background:var(--ok); color:#fff}
+  .opt.wrong{border-color:#f4b8bb; background:var(--bad-weak)}
+  .opt.wrong .k{background:var(--bad); color:#fff}
+  .opt .flag{margin-left:auto; font-size:10.5px; font-weight:700; white-space:nowrap}
+  .opt.correct .flag{color:var(--ok)}
+  .opt.wrong .flag{color:var(--bad)}
+
+  .diag{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px}
+  .diag-box{border-radius:12px; padding:11px 12px; font-size:12.5px; line-height:1.7}
+  .diag-box.bad{background:var(--bad-weak); color:#8f2a2e}
+  .diag-box.ok{background:var(--ok-weak); color:#166534}
+  .diag-box b{display:block; font-size:11.5px; margin-bottom:3px; opacity:.85}
+  .q-meta{color:var(--muted); font-size:11.5px}
+
+  /* ── 错题本 ── */
+  .filters{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:12px}
+  .chip{padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; font-size:12px; color:#5a6a85}
+  .chip.on{background:var(--primary-weak); border-color:#c3d8ff; color:var(--primary); font-weight:700}
+  .practice-meta{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); margin-bottom:8px}
+  .progress{height:6px; border-radius:999px; background:#e9eef8; overflow:hidden; margin-bottom:14px}
+  .progress i{display:block; height:100%; width:30%; background:linear-gradient(90deg,#4a83ff,#2f6fed); border-radius:999px}
+  .conf{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin:12px 0 14px; flex-wrap:wrap}
+  .conf button{width:30px; height:30px; border-radius:9px; border:1px solid var(--line); background:#fff; font-size:12px; color:#5a6a85}
+  .conf button.on{background:var(--primary); border-color:var(--primary); color:#fff; font-weight:700}
+
+  /* ── 洞察 ── */
+  .module-row{display:grid; grid-template-columns:110px 1fr 44px; align-items:center; gap:10px; font-size:12.5px; margin-bottom:11px}
+  .module-row .bar{height:8px; border-radius:999px; background:#eef2f9; overflow:hidden}
+  .module-row .bar i{display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#63a1ff,#2f6fed)}
+  .module-row .pct{text-align:right; font-weight:700}
+  .contra-tags{display:flex; gap:7px; flex-wrap:wrap; margin-top:10px}
+
+  /* ── AI 顾问 ── */
+  .chat-wrap{display:flex; flex-direction:column; gap:12px}
+  .msg{max-width:78%; padding:10px 13px; border-radius:15px; font-size:13px; line-height:1.7}
+  .msg.user{align-self:flex-end; background:linear-gradient(135deg,#4a83ff,#2f6fed); color:#fff; border-bottom-right-radius:5px}
+  .msg.ai{align-self:flex-start; background:#fff; border:1px solid var(--line); border-bottom-left-radius:5px}
+  .chat-input{display:flex; gap:8px; margin-top:4px}
+  .chat-input .input{background:#fff}
+
+  /* ── 底部 Nav（手机）── */
+  .bottomnav{display:none}
+  .stage.mobile .sidebar{display:none}
+  .stage.mobile .mobile-head{display:flex}
+  .stage.mobile .content{padding:14px 14px 84px}
+  .stage.mobile .stats{grid-template-columns:1fr 1fr; gap:10px}
+  .stage.mobile .grid-2{grid-template-columns:1fr}
+  .stage.mobile .diag{grid-template-columns:1fr}
+  .stage.mobile .exam-row{grid-template-columns:44px 1fr auto 20px}
+  .stage.mobile .exam-row .date{display:none}
+  .stage.mobile .toolbar>.select{width:100%}
+  .stage.mobile .bottomnav{
+    display:flex; position:absolute; left:0; right:0; bottom:0; height:66px; padding:6px 8px 10px;
+    background:rgba(255,255,255,.94); backdrop-filter:blur(10px); border-top:1px solid var(--line); justify-content:space-around;
+  }
+  .stage.mobile .bottomnav button{border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; color:#8491a6; padding:4px 8px}
+  .stage.mobile .bottomnav button.on{color:var(--primary); font-weight:700}
+  .stage.mobile .bottomnav svg{width:20px; height:20px}
+  .mobile-head{
+    align-items:center; justify-content:space-between; padding:12px 14px 10px; background:rgba(255,255,255,.95);
+    border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5;
+  }
+  .mobile-head .mh-title{font-weight:800; font-size:15px; color:var(--primary)}
+  .mobile-head .mh-sub{font-size:11px; color:var(--muted); margin-top:2px}
+
+  @media (max-width:860px){
+    .sidebar{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+    .grid-2{grid-template-columns:1fr}
+    .diag{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <div class="proto-title">方案 A · 清爽蓝白<small>推荐 · 卡片化 / 柔和阴影 / 蓝白主色</small></div>
+  <div class="proto-pages">
+    <button data-goto="dashboard" class="on">仪表盘</button>
+    <button data-goto="review">模考复盘</button>
+    <button data-goto="wrong">错题本</button>
+    <button data-goto="insights">知识洞察</button>
+    <button data-goto="chat">AI 顾问</button>
+  </div>
+  <div class="proto-device">
+    <button data-device="pc" class="on">💻 PC</button>
+    <button data-device="mobile">📱 手机</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="app" id="app">
+    <!-- PC 侧边栏 -->
+    <aside class="sidebar">
+      <div class="brand"><span class="logo">粉</span>粉笔复盘</div>
+      <nav class="side-nav">
+        <a href="javascript:void(0)" data-goto="dashboard" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>仪表盘</a>
+        <a href="javascript:void(0)" data-goto="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>模考复盘</a>
+        <a href="javascript:void(0)" data-goto="wrong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/><path d="M4 19a2 2 0 0 1 2-2h14"/></svg>错题本</a>
+        <a href="javascript:void(0)" data-goto="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>知识洞察</a>
+        <a href="javascript:void(0)" data-goto="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg>AI 顾问</a>
+        <a href="javascript:void(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>申论</a>
+        <a href="javascript:void(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>笔记链接</a>
+        <a href="javascript:void(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>设置</a>
+      </nav>
+      <div class="side-foot">今天已学习 <b>42 分钟</b><br/>距离国考还有 <b>48 天</b>，稳住节奏。</div>
+    </aside>
+
+    <div class="main">
+      <!-- 手机头部 -->
+      <div class="mobile-head">
+        <div><div class="mh-title">粉笔复盘</div><div class="mh-sub">距离国考还有 48 天</div></div>
+        <span class="pill blue">今日 42min</span>
+      </div>
+
+      <div class="content">
+        <!-- 仪表盘 -->
+        <section class="page on" data-page="dashboard">
+          <div class="head-row">
+            <div><h1>下午好，备考人</h1><p>已连续学习 12 天 · 今日目标完成 70%</p></div>
+            <button class="btn primary">＋ 抓取模考</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-ico">📝</span><small>模考次数</small><b>12 <span style="font-size:12px;color:var(--muted);font-weight:500">次</span></b></div>
+            <div class="stat"><span class="stat-ico">📚</span><small>总题量</small><b>1,560</b></div>
+            <div class="stat"><span class="stat-ico">✅</span><small>正确率</small><b>68.5%<span class="up">+4.2%</span></b></div>
+            <div class="stat"><span class="stat-ico">⏱</span><small>累计用时</small><b>32h 15m</b></div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><h3>📥 抓取新模考</h3></div>
+              <div class="fetch-row"><input class="input" placeholder="粘贴试卷 URL 或 Exam Key" /><button class="btn primary">抓取</button></div>
+              <p class="hint">支持行测 / 职测 / 公基 / 申论，抓取后自动入库分析。</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><h3>🔄 间隔复习提醒</h3><span class="pill amber">3 场待复习</span></div>
+              <div class="review-item"><span class="pill red">第 1 天</span><div><b>2026 国考模考（三）</b><small>12-19 · 130 题 · 正确率 71%</small></div><button class="go">去复盘 ›</button></div>
+              <div class="review-item"><span class="pill amber">第 3 天</span><div><b>省考联考模拟（二）</b><small>12-16 · 120 题 · 正确率 66%</small></div><button class="go">去复盘 ›</button></div>
+              <div class="review-item"><span class="pill blue">第 7 天</span><div><b>事业单位职测（一）</b><small>12-12 · 100 题 · 正确率 63%</small></div><button class="go">去复盘 ›</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>最近模考</h3><span style="font-size:12px;color:var(--muted)">共 12 场</span></div>
+            <div class="exam-list">
+              <div class="exam-row"><span class="date">12-19</span><div class="name">2026 国考模考（三）<small>130 题 · 行测</small></div><span class="pill green">正确率 71%</span><span style="color:var(--muted);font-size:12px">98 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-16</span><div class="name">省考联考模拟（二）<small>120 题 · 行测</small></div><span class="pill amber">正确率 66%</span><span style="color:var(--muted);font-size:12px">110 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-12</span><div class="name">事业单位职测（一）<small>100 题 · 职测</small></div><span class="pill amber">正确率 63%</span><span style="color:var(--muted);font-size:12px">90 分钟</span><span class="arrow">›</span></div>
+              <div class="exam-row"><span class="date">12-08</span><div class="name">公基综合知识（一）<small>80 题 · 公基</small></div><span class="pill green">正确率 74%</span><span style="color:var(--muted);font-size:12px">55 分钟</span><span class="arrow">›</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 模考复盘 -->
+        <section class="page" data-page="review">
+          <div class="head-row"><div><h1>模考复盘</h1><p>2026 国考模考（三）· 130 题 · 正确率 71%</p></div></div>
+          <div class="toolbar">
+            <div class="select">2026 国考模考（三）<span style="color:#9aa7bc">▾</span></div>
+            <div class="segmented"><button class="on">题目浏览</button><button>诊断总览</button></div>
+            <button class="btn ghost">🤖 AI 诊断</button>
+          </div>
+          <div class="mod-tabs">
+            <span class="mod-tab on">言语理解与表达</span><span class="mod-tab">判断推理</span><span class="mod-tab">资料分析</span><span class="mod-tab">数量关系</span><span class="mod-tab">常识判断</span>
+          </div>
+          <div class="card">
+            <div class="q-top"><span style="color:var(--bad)">❌ 第 12 题</span><span class="pill blue">单选</span><span class="pill red">言语</span></div>
+            <p class="q-text">下列各句中，加点成语使用最恰当的一项是（　）。</p>
+            <div class="opts">
+              <div class="opt correct"><span class="k">A</span><span>相得益彰：两者互相配合，各自的长处更能显现出来。</span><span class="flag">✓ 正确答案</span></div>
+              <div class="opt wrong"><span class="k">B</span><span>相辅相成：两者互相补充，互相配合。</span><span class="flag">✕ 你的选择</span></div>
+              <div class="opt"><span class="k">C</span><span>交相辉映：各种光亮、色彩互相映照。</span></div>
+              <div class="opt"><span class="k">D</span><span>珠联璧合：比喻美好的事物结合在一起。</span></div>
+            </div>
+            <div class="diag">
+              <div class="diag-box bad"><b>❌ 错因</b>把「相得益彰」和「相辅相成」当成同义词，忽略了「相得益彰」强调配合后各自长处更显著。</div>
+              <div class="diag-box ok"><b>💡 对策</b>先圈出题干里的搭配对象与语境侧重点，再比较近义成语的程度和侧重，别凭语感直接选。</div>
+            </div>
+            <div class="q-meta">🖊 你的 B · ✅ 正确 A · 📊 全站 42% · 置信度 86% · ⏱ 48s</div>
+          </div>
+        </section>
+
+        <!-- 错题本 -->
+        <section class="page" data-page="wrong">
+          <div class="head-row"><div><h1>错题本</h1><p>跨考聚合错题 · 共 218 道</p></div></div>
+          <div class="filters">
+            <button class="chip on">全部</button><button class="chip">政治理论</button><button class="chip">常识判断</button><button class="chip">言语理解</button><button class="chip">数量关系</button><button class="chip">判断推理</button><button class="chip">资料分析</button>
+          </div>
+          <div class="card">
+            <div class="practice-meta"><span>第 3 / 10 题</span><span>⏱ 01:12 · ✅ 2 / 3</span></div>
+            <div class="progress"><i></i></div>
+            <div class="q-top"><span>第 3 题</span><span class="pill blue">言语理解与表达</span><span class="pill blue">2026 国考模考（三）</span></div>
+            <p class="q-text">依次填入画横线部分最恰当的一项是：科技与人文_______，共同推动社会向前发展。</p>
+            <div class="opts">
+              <div class="opt"><span class="k">A</span><span>相得益彰</span></div>
+              <div class="opt"><span class="k">B</span><span>相辅相成</span></div>
+              <div class="opt"><span class="k">C</span><span>交相辉映</span></div>
+              <div class="opt"><span class="k">D</span><span>珠联璧合</span></div>
+            </div>
+            <div class="conf"><span>你有多少把握？</span><button>1</button><button>2</button><button class="on">3</button><button>4</button><button>5</button></div>
+            <button class="btn primary block">提交答案</button>
+          </div>
+        </section>
+
+        <!-- 知识洞察 -->
+        <section class="page" data-page="insights">
+          <div class="head-row"><div><h1>知识洞察</h1><p>从数据里找到最该花时间的那个点</p></div></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><h3>各模块正确率</h3><span class="pill blue">逻辑模块</span></div>
+              <div class="module-row"><span>言语理解与表达</span><div class="bar"><i style="width:72%"></i></div><span class="pct">72%</span></div>
+              <div class="module-row"><span>判断推理</span><div class="bar"><i style="width:65%"></i></div><span class="pct">65%</span></div>
+              <div class="module-row"><span>资料分析</span><div class="bar"><i style="width:58%"></i></div><span class="pct">58%</span></div>
+              <div class="module-row"><span>数量关系</span><div class="bar"><i style="width:45%"></i></div><span class="pct">45%</span></div>
+              <div class="module-row"><span>常识判断</span><div class="bar"><i style="width:70%"></i></div><span class="pct">70%</span></div>
+              <div class="module-row"><span>政治理论</span><div class="bar"><i style="width:62%"></i></div><span class="pct">62%</span></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><h3>跨考正确率趋势</h3><span style="font-size:11.5px;color:var(--muted)">最近 6 场</span></div>
+              <svg viewBox="0 0 380 180" style="width:100%;height:auto">
+                <g stroke="#eaf0fa" stroke-width="1"><line x1="30" y1="30" x2="360" y2="30"/><line x1="30" y1="70" x2="360" y2="70"/><line x1="30" y1="110" x2="360" y2="110"/><line x1="30" y1="150" x2="360" y2="150"/></g>
+                <g font-size="10" fill="#9aa7bc"><text x="4" y="34">100</text><text x="10" y="74">70</text><text x="10" y="114">40</text><text x="14" y="154">10</text></g>
+                <polyline fill="none" stroke="#2f6fed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,120 100,108 155,100 210,92 265,78 320,66"/>
+                <polyline fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,132 100,128 155,114 210,118 265,104 320,98"/>
+                <polyline fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="45,144 100,140 155,142 210,130 265,126 320,114"/>
+                <g fill="#2f6fed"><circle cx="45" cy="120" r="3.5"/><circle cx="100" cy="108" r="3.5"/><circle cx="155" cy="100" r="3.5"/><circle cx="210" cy="92" r="3.5"/><circle cx="265" cy="78" r="3.5"/><circle cx="320" cy="66" r="3.5"/></g>
+              </svg>
+              <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px">
+                <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f6fed;margin-right:4px"></i>言语</span>
+                <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:4px"></i>判断</span>
+                <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-right:4px"></i>资料</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>⚠️ 当前主要矛盾</h3><span class="pill amber">资料分析</span></div>
+            <p style="margin:0;font-size:13px;line-height:1.8;color:#3b4a63">资料分析用时超出预算 <b>1.3 倍</b>，且在全站正确率 62% 的题上正确率仅 35%——这是「个人弱」而不是「题目难」。建议优先补增长率与比重题型，并通过限时单科训练找回节奏。</p>
+            <div class="contra-tags"><span class="pill red">用时超支</span><span class="pill red">个人弱题型</span><span class="pill green">言语保持</span></div>
+          </div>
+        </section>
+
+        <!-- AI 顾问 -->
+        <section class="page" data-page="chat">
+          <div class="head-row"><div><h1>AI 备考顾问</h1><p>已读取你的 12 场模考数据</p></div></div>
+          <div class="chat-wrap">
+            <div class="msg user">资料分析总是做不完，还有 48 天该怎么安排？</div>
+            <div class="msg ai">结合你最近 6 场数据看，资料分析平均用时 22 分钟（预算 16 分钟），正确率 58%。建议：<br/>1. 每天 1 组 20 题限时训练（30 分钟）；<br/>2. 主攻增长率与两期比重；<br/>3. 每周一场完整模考检验节奏。</div>
+            <div class="msg user">数量关系要不要放弃？</div>
+            <div class="msg ai">不建议全放弃。你的数量关系正确率 45%，建议采用「10 分钟 5 题」策略，挑工程、行程、排列组合能做则做，其余果断蒙。</div>
+            <div class="chat-input"><input class="input" placeholder="输入你的问题…" /><button class="btn primary">发送</button></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 手机底部导航 -->
+      <nav class="bottomnav">
+        <button data-goto="dashboard" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>首页</button>
+        <button data-goto="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>复盘</button>
+        <button data-goto="wrong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/></svg>错题</button>
+        <button data-goto="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>洞察</button>
+        <button data-goto="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg>AI</button>
+      </nav>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  var titleMap = {dashboard:'仪表盘', review:'模考复盘', wrong:'错题本', insights:'知识洞察', chat:'AI 顾问'};
+  function goto(p){
+    pages.forEach(function(el){ el.classList.toggle('on', el.dataset.page === p); });
+    document.querySelectorAll('[data-goto]').forEach(function(el){
+      el.classList.toggle('on', el.dataset.goto === p && (el.classList.contains('on')));
+    });
+    // 同步高亮：仅侧栏/底部/顶部按钮
+    document.querySelectorAll('.side-nav a[data-goto], .bottomnav button[data-goto], .proto-pages button[data-goto]').forEach(function(el){
+      el.classList.toggle('on', el.dataset.goto === p);
+    });
+  }
+  document.querySelectorAll('[data-goto]').forEach(function(el){
+    el.addEventListener('click', function(e){ e.preventDefault(); goto(el.dataset.goto); });
+  });
+  document.querySelectorAll('.proto-device button').forEach(function(el){
+    el.addEventListener('click', function(){
+      document.querySelectorAll('.proto-device button').forEach(function(b){ b.classList.remove('on'); });
+      el.classList.add('on');
+      stage.classList.toggle('mobile', el.dataset.device === 'mobile');
+    });
+  });
+  // 防止工具栏页面按钮与导航按钮高亮冲突
+  document.querySelectorAll('.proto-pages button').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = b.dataset.goto;
+      document.querySelectorAll('.proto-pages button').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      pages.forEach(function(el){ el.classList.toggle('on', el.dataset.page === p); });
+      document.querySelectorAll('.side-nav a, .bottomnav button').forEach(function(el){ el.classList.toggle('on', el.dataset.goto === p); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

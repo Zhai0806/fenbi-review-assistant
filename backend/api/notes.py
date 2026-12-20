@@ -19,13 +19,27 @@ def list_notes(db=Depends(get_db)):
 
 @router.post("/notes")
 def create_note(body: dict, db=Depends(get_db)):
-    nid = db.upsert_note(title=body.get("title", ""), content=body.get("content", ""))
+    image_paths = body.get("image_paths", [])
+    if isinstance(image_paths, list):
+        image_paths = json.dumps(image_paths, ensure_ascii=False)
+    nid = db.upsert_note(
+        title=body.get("title", ""), content=body.get("content", ""),
+        image_paths=image_paths,
+        has_images=1 if body.get("has_images") or (isinstance(body.get("image_paths"), list) and len(body["image_paths"]) > 0) else 0,
+    )
     return {"id": nid}
 
 
 @router.put("/notes/{note_id}")
 def update_note(note_id: int, body: dict, db=Depends(get_db)):
-    db.upsert_note(note_id=note_id, title=body.get("title", ""), content=body.get("content", ""))
+    image_paths = body.get("image_paths", [])
+    if isinstance(image_paths, list):
+        image_paths = json.dumps(image_paths, ensure_ascii=False)
+    db.upsert_note(
+        note_id=note_id, title=body.get("title", ""), content=body.get("content", ""),
+        image_paths=image_paths,
+        has_images=body.get("has_images", 0),
+    )
     return {"ok": True}
 
 

@@ -4,12 +4,10 @@ import { Select, Button, Tag, Space, message, Card } from "antd";
 import { OrderedListOutlined, FileTextOutlined, SearchOutlined } from "@ant-design/icons";
 import { marked } from "marked";
 import api from "../api/client";
+import { runDiagnose as runDiagnoseBackend } from "../backend/api";
 
 const MOD_ORDER = ["政治理论", "常识判断", "言语理解与表达", "数量关系", "判断推理", "资料分析",
   "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
-const LOGIC_MODS = ["言语理解与表达", "数量关系", "判断推理", "资料分析"];
-const MEMORY_MODS = ["政治理论", "常识判断", "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "未归类"];
-const ALL_CAT_MODS = [...LOGIC_MODS, ...MEMORY_MODS];
 
 function idxToL(i: string | number) {
   return { "0": "A", "1": "B", "2": "C", "3": "D" }[String(i)] || String(i);
@@ -27,11 +25,10 @@ export default function ExamReview() {
   const [diagnosing, setDiagnosing] = useState(false);
   const [examSummary, setExamSummary] = useState("");
   const [viewMode, setViewMode] = useState<"review" | "diagnose">("review");
-  const [catMode, setCatMode] = useState<"logic" | "memory">("logic");
-  const activeMods = catMode === "logic" ? LOGIC_MODS : MEMORY_MODS;
+  const activeMods = MOD_ORDER;
   const qRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const diagRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const diagAbortRef = useRef<AbortController | null>(null);
+  const diagAbortRef = useRef<boolean>(false);
 
   useEffect(() => {
     api.get("/exams").then(r => { setExams(r.data); if (r.data.length) setExamId(r.data[0].id); });
@@ -47,62 +44,35 @@ export default function ExamReview() {
   const runDiagnose = async () => {
     setDiagnosing(true);
     setExamSummary("");
-    const controller = new AbortController();
-    diagAbortRef.current = controller;
+    diagAbortRef.current = false;
     try {
-      const response = await fetch(`/api/diagnose/${examId}`, {
-        method: 'POST', signal: controller.signal,
-      });
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error('无法读取响应流');
-      const decoder = new TextDecoder();
-      let buffer = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              if (data.status === 'progress') {
-                // 可选：未来加进度条
-              } else if (data.status === 'summary_start') {
-                // 整体分析生成中，前端可显示加载状态
-              } else if (data.status === 'summary') {
-                setExamSummary(data.content);
-              } else if (data.status === 'done') {
-                api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
-                api.get(`/exams/${examId}`).then(r => setExam(r.data));
-                message.success(`诊断完成：${data.diagnosed} 题已诊断，${data.errors} 题失败`);
-              } else if (data.status === 'cancelled') {
-                api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
-                message.info(`诊断已取消，已完成 ${data.diagnosed} 题`);
-              } else if (data.status === 'error') {
-                message.error(`诊断失败：${data.msg}`);
-              }
-            } catch { /* skip parse errors */ }
-          }
+      await runDiagnoseBackend(examId, (data) => {
+        if (data.status === 'progress') {
+          // 可选：未来加进度条
+        } else if (data.status === 'summary') {
+          setExamSummary(data.content);
+        } else if (data.status === 'done') {
+          api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
+          api.get(`/exams/${examId}`).then(r => setExam(r.data));
+          message.success(`诊断完成：${data.diagnosed} 题已诊断，${data.errors} 题失败`);
+        } else if (data.status === 'cancelled') {
+          api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
+          message.info(`诊断已取消，已完成 ${data.diagnosed} 题`);
+        } else if (data.status === 'error') {
+          message.error(`诊断失败：${data.msg}`);
+        } else if (data.status === 'batch_error') {
+          message.warning(data.msg);
         }
-      }
+      }, () => diagAbortRef.current);
     } catch (e: any) {
-      if (e.name === 'AbortError') {
-        message.info('诊断已取消');
-      } else {
-        message.error(`诊断请求失败：${e.message}`);
-      }
+      message.error(`诊断请求失败：${e.message}`);
     } finally {
       setDiagnosing(false);
-      diagAbortRef.current = null;
     }
   };
 
   const cancelDiagnose = () => {
-    diagAbortRef.current?.abort();
-    // 同时通知后端取消
-    api.post(`/diagnose/${examId}/cancel`);
+    diagAbortRef.current = true;
   };
   const confirmDiag = (diagId: number) => {
     api.post(`/diagnoses/${diagId}/confirm`).then(() => {
@@ -156,17 +126,20 @@ export default function ExamReview() {
   });
 
   return (
-    <div style={{ maxWidth: "100%", textAlign: "left" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-        <Select value={examId} onChange={setExamId} style={{ width: 380 }}
+    <div className="exam-review" style={{ maxWidth: "100%", textAlign: "left" }}>
+      <div className="page-head">
+        <div>
+          <h2>模考复盘</h2>
+          <p>{exam?.name ? `${exam.name} · ${exam.total} 题 · 正确率 ${(exam.accuracy * 100).toFixed(0)}%` : "选择一场模考开始复盘"}</p>
+        </div>
+      </div>
+      <div className="wrap-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <Select value={examId} onChange={setExamId} className="full-w" style={{ width: 380, maxWidth: "100%" }}
           options={exams.map((e: any) => ({ value: e.id, label: `${e.name?.slice(0, 40)} (${e.date})` }))} />
-        <Space>
+        <Space wrap>
           <Button icon={<FileTextOutlined />} type={viewMode === "review" ? "primary" : "default"} onClick={() => setViewMode("review")}>题目浏览</Button>
           <Button icon={<SearchOutlined />} type={viewMode === "diagnose" ? "primary" : "default"} onClick={() => setViewMode("diagnose")}>
             诊断总览{pDiags.length > 0 && <Tag color="red" style={{ marginLeft: 4 }}>{pDiags.length}</Tag>}
-          </Button>
-          <Button type={catMode === "memory" ? "primary" : "default"} onClick={() => setCatMode(catMode === "logic" ? "memory" : "logic")}>
-            {catMode === "logic" ? "📐 逻辑模块" : "📚 知识模块"}
           </Button>
           {diagnosing ? (
             <Button danger onClick={cancelDiagnose} size="small">⏹ 取消诊断</Button>
@@ -190,7 +163,7 @@ export default function ExamReview() {
         ) : (
           <>
             {examSummary && (
-              <Card style={{ marginBottom: 16, borderLeft: "4px solid #1a73e8" }}>
+              <Card style={{ marginBottom: 16, borderLeft: "4px solid #2f6fed" }}>
                 <div dangerouslySetInnerHTML={{ __html: marked.parse(examSummary, { breaks: true }) as string }} />
               </Card>
             )}
@@ -199,23 +172,23 @@ export default function ExamReview() {
             if (!md.length) return null;
             return (
               <div key={mod} style={{ marginBottom: 16 }}>
-                <h3 style={{ fontSize: 16, borderBottom: "2px solid #1a73e8", paddingBottom: 4 }}>{mod} ({md.length}条)</h3>
+                <h3 style={{ fontSize: 14, borderBottom: "2px solid #2f6fed", paddingBottom: 4 }}>{mod} ({md.length}条)</h3>
                 {mod === "资料分析" ? (
                   <>
                     {/* 按材料分组 */}
                     {Object.entries(diagMatGroups).map(([mk, gDiags]) => {
                       const mat = matByGid[mk];
                       return (
-                        <div key={mk} style={{ marginBottom: 16, border: "1px solid #e0e0e0", borderRadius: 8, overflow: "hidden", display: "flex", gap: 0 }}>
+                        <div key={mk} className="stack-col" style={{ marginBottom: 16, border: "1px solid #e0e0e0", borderRadius: 8, overflow: "hidden", display: "flex", gap: 0 }}>
                           {mat && (
-                            <div style={{ flex: 1, background: "#f5f5f5", padding: 12, overflow: "auto", maxHeight: "70vh", fontSize: 13, lineHeight: 1.8, borderRight: "1px solid #e0e0e0" }}
+                            <div className="material-pane" style={{ flex: 1, background: "#f5f5f5", padding: 12, overflow: "auto", maxHeight: "70vh", fontSize: 13, lineHeight: 1.8, borderRight: "1px solid #e0e0e0" }}
                               dangerouslySetInnerHTML={{ __html: (mat.content || "").replace(/src="\/\//g, 'src="https://') }} />
                           )}
                           <div style={{ flex: 1, padding: "4px 12px 8px", overflow: "auto", maxHeight: "70vh" }}>
                             {gDiags.map((d: any) => {
                               const q = qs.find((q: any) => q.key === d.question_key);
                               return (
-                                <div key={d.id} ref={el => diagRefs.current[d.id] = el} style={{ marginTop: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
+                                <div key={d.id} ref={(el) => { diagRefs.current[d.id] = el; }} style={{ marginTop: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
                                   <div style={{ fontWeight: 600, marginBottom: 6 }}>{d.source?.replace(/.*?第(\d+)题/, "第$1题") || d.question_key?.slice(-8)}</div>
                                   {q && (
                                     <div style={{ marginBottom: 8, padding: 8, background: "#fff", borderRadius: 4, border: "1px solid #eee" }}>
@@ -243,10 +216,10 @@ export default function ExamReview() {
                       const mks = q?.materialKeys || [];
                       const hasMat = mks.length > 0 && mks.some((mk: string) => matByGid[mk]);
                       return (
-                        <div key={d.id} ref={el => diagRefs.current[d.id] = el} style={{ marginBottom: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
+                        <div key={d.id} ref={(el) => { diagRefs.current[d.id] = el; }} style={{ marginBottom: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
                           <div style={{ fontWeight: 600, marginBottom: 6 }}>{d.source?.replace(/.*?第(\d+)题/, "第$1题") || d.question_key?.slice(-8)}</div>
                           {q && (
-                            <div style={{ marginBottom: 8, padding: 8, background: "#fff", borderRadius: 4, border: "1px solid #eee", display: "flex", gap: 16 }}>
+                            <div className="stack-col" style={{ marginBottom: 8, padding: 8, background: "#fff", borderRadius: 4, border: "1px solid #eee", display: "flex", gap: 16 }}>
                               {hasMat && (<div style={{ flex: 1.5, background: "#f5f5f5", padding: 10, borderRadius: 4, fontSize: 13, lineHeight: 1.8 }}>{mks.map((mk: string) => { const m = matByGid[mk]; return m ? <div key={mk} dangerouslySetInnerHTML={{ __html: m.content?.replace(/src="\/\//g, 'src="https://') }} /> : null; })}</div>)}
                               <div style={{ flex: 1 }}>
                                 <div style={{ fontSize: 14, marginBottom: 4 }} dangerouslySetInnerHTML={{ __html: (q.raw_content || "").replace(/src="\/\//g, 'src="https://') }} />
@@ -271,7 +244,7 @@ export default function ExamReview() {
                     const mks = q?.materialKeys || [];
                     const hasMat = mks.length > 0 && mks.some((mk: string) => matByGid[mk]);
                     return (
-                      <div key={d.id} ref={el => diagRefs.current[d.id] = el} style={{ marginBottom: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
+                      <div key={d.id} ref={(el) => { diagRefs.current[d.id] = el; }} style={{ marginBottom: 8, padding: 10, background: "#f9f9f9", borderRadius: 6 }}>
                         <div style={{ fontWeight: 600, marginBottom: 6 }}>{d.source?.replace(/.*?第(\d+)题/, "第$1题") || d.question_key?.slice(-8)}</div>
                         {q && (
                           <div style={{ marginBottom: 8, padding: 8, background: "#fff", borderRadius: 4, border: "1px solid #eee", display: "flex", gap: 16 }}>
@@ -306,16 +279,16 @@ export default function ExamReview() {
         if (!mq.length) return null;
         if (mod === "资料分析") {
           return (<div key={mod} style={{ marginBottom: 24 }}>
-            <h3 style={{ borderBottom: "2px solid #1a73e8", paddingBottom: 4, fontSize: 18, textAlign: "left", marginBottom: 12 }}>{mod}</h3>
+            <h3 style={{ borderBottom: "2px solid #2f6fed", paddingBottom: 4, fontSize: 15, textAlign: "left", marginBottom: 12 }}>{mod}</h3>
             {Object.entries(matGroups).map(([mk, gqs]) => {
             const mat = matByGid[mk];
             gqs.forEach((q: any, i: number) => q._gi = i + 1);
             return (
-              <div key={mk} style={{ display: "flex", gap: 12, marginBottom: 24 }}>
-                <div style={{ flex: 1.5, background: "#fafafa", padding: 12, borderRadius: 6, fontSize: 14, lineHeight: 2, height: "80vh", overflow: "auto" }}
+              <div key={mk} className="stack-col" style={{ display: "flex", gap: 12, marginBottom: 24 }}>
+                <div className="material-pane" style={{ flex: 1.5, background: "#fafafa", padding: 12, borderRadius: 6, fontSize: 14, lineHeight: 2, height: "80vh", overflow: "auto" }}
                   dangerouslySetInnerHTML={{ __html: (mat?.content || "").replace(/src="\/\//g, 'src="https://') }} />
                 <div style={{ flex: 1, overflow: "auto", height: "80vh" }}>
-                  {gqs.map((q: any) => <div key={q.key} ref={el => qRefs.current[q.key] = el}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
+                  {gqs.map((q: any) => <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
                 </div>
               </div>
             );
@@ -324,18 +297,18 @@ export default function ExamReview() {
         }
         return (
           <div key={mod} style={{ marginBottom: 24 }}>
-            <h3 style={{ borderBottom: "2px solid #1a73e8", paddingBottom: 4, fontSize: 18, textAlign: "left" }}>{mod}</h3>
-            {mq.map((q: any) => <div key={q.key} ref={el => qRefs.current[q.key] = el}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
+            <h3 style={{ borderBottom: "2px solid #2f6fed", paddingBottom: 4, fontSize: 15, textAlign: "left" }}>{mod}</h3>
+            {mq.map((q: any) => <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
           </div>
         );
       })}
 
       {/* 题目页答题卡 */}
       {viewMode === "review" && (<>
-        <div style={{ position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)", zIndex: 100 }}>
+        <div className="float-card-btn">
           <Button type="primary" shape="round" icon={<OrderedListOutlined />} onClick={() => setShowCard(true)} size="large">答题卡</Button>
         </div>
-        <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1000, background: "#fff", borderTop: "2px solid #1a73e8", padding: "16px 24px", maxHeight: "50vh", overflow: "auto",
+        <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1000, background: "#fff", borderTop: "2px solid #2f6fed", padding: "16px 24px", maxHeight: "50vh", overflow: "auto",
           transform: showCard ? "translateY(0)" : "translateY(100%)", transition: "transform 0.3s ease-in-out", boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}><strong>答题卡</strong><span style={{ cursor: "pointer", color: "#999" }} onClick={() => setShowCard(false)}>✕ 收起</span></div>
         {activeMods.map(mod => {
@@ -372,7 +345,7 @@ export default function ExamReview() {
 
       {/* 诊断页答题卡 */}
       {viewMode === "diagnose" && pDiags.length > 0 && (<>
-        <div style={{ position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)", zIndex: 100 }}>
+        <div className="float-card-btn">
           <Button type="primary" shape="round" icon={<OrderedListOutlined />} onClick={() => setShowDiagCard(true)} size="large">错题卡 ({pDiags.length})</Button>
         </div>
         {showDiagCard && (<div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1000, background: "#fff", borderTop: "2px solid #e53935", padding: "16px 24px", maxHeight: "50vh", overflow: "auto", boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
@@ -413,18 +386,18 @@ function Q(q: any, noteKeys: Record<string, boolean>, setNoteKeys: any, diagMap:
   const yours = String(q.your_answer);
   return (
     <div id={q.key} style={{ marginBottom: 20, padding: "12px 0", borderBottom: "1px solid #eee", textAlign: "left" }}>
-      <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>
+      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
         <span style={{ marginRight: 8 }}>{q.is_correct ? "✅" : "❌"}</span>第{q._gi || q._mi || "?"}题
         {q.question_format && q.question_format !== '单选' && <Tag color={q.question_format === '多选' ? 'orange' : q.question_format === '判断' ? 'cyan' : 'purple'} style={{ marginRight: 4, fontSize: 11 }}>{q.question_format}</Tag>}
         {hasNote(q) && <span style={{ fontSize: 12, color: "#999", marginLeft: 4 }}>📝</span>}
       </div>
-      <div style={{ fontSize: 15, marginBottom: 8, lineHeight: 1.8 }}
+      <div style={{ fontSize: 14, marginBottom: 8, lineHeight: 1.8 }}
         dangerouslySetInnerHTML={{ __html: (q.raw_content || "").replace(/src="\/\//g, 'src="https://') }} />
       <div style={{ marginBottom: 4 }}>{(q.raw_options || []).map((opt: string, oi: number) => {
         const isY = yours === String(oi), isC = correct === String(oi);
         const plain = (opt || "").replace(/<[^>]+>/g, "").trim();
         const isFormula = /<img/.test(opt || "");
-        return (<span key={oi} style={{ display: "inline-block", margin: "2px 16px 2px 0", padding: "3px 10px", borderRadius: 4, fontSize: 14, background: isY ? (q.is_correct ? "#e8f5e9" : "#fce4ec") : "transparent", border: isC ? "1px solid #4caf50" : "1px solid transparent", fontWeight: isY ? 700 : 400 }}>
+        return (<span key={oi} style={{ display: "inline-block", margin: "2px 12px 2px 0", padding: "3px 8px", borderRadius: 4, fontSize: 13, background: isY ? (q.is_correct ? "#e8f5e9" : "#fce4ec") : "transparent", border: isC ? "1px solid #4caf50" : "1px solid transparent", fontWeight: isY ? 700 : 400 }}>
           {idxToL(oi)}. {isFormula ? <span dangerouslySetInnerHTML={{ __html: opt.replace(/src="\/\//g, 'src="https://') }} /> : plain}
           {isY ? " ←" : ""}{isC && !isY ? " ✅" : ""}
         </span>);
@@ -432,7 +405,7 @@ function Q(q: any, noteKeys: Record<string, boolean>, setNoteKeys: any, diagMap:
       <div style={{ display: "flex", gap: 24, fontSize: 14, color: "#555", marginTop: 6, flexWrap: "wrap" }}>
         <span>✅ 正确：{idxToL(correct)}</span><span>🖊 你的：{idxToL(yours)}</span><span>⏱ {q.time_sec || "-"}s</span>
         {wrong && <span>📊 全站：{((q.global_ratio || 0) * 100).toFixed(0)}%</span>}
-        <span style={{ cursor: "pointer", color: "#1a73e8" }} onClick={() => setNoteKeys({ ...noteKeys, [q.key]: !noteKeys[q.key] })}>📝 笔记</span>
+        <span style={{ cursor: "pointer", color: "#2f6fed" }} onClick={() => setNoteKeys({ ...noteKeys, [q.key]: !noteKeys[q.key] })}>📝 笔记</span>
       </div>
       {noteKeys[q.key] && (
         <div style={{ marginTop: 8, padding: 8, background: "#fafafa", borderRadius: 6 }}>

@@ -1,53 +1,131 @@
-import { Layout, Menu, Button } from "antd";
+import { Drawer, Button } from "antd";
 import {
   DashboardOutlined,
   FileTextOutlined,
-  BookOutlined,
   BarChartOutlined,
   RobotOutlined,
   FormOutlined,
   EditOutlined,
-  MoonOutlined,
-  SunOutlined,
+  SettingOutlined,
+  HistoryOutlined,
+  MenuOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
+import { useState, useEffect } from "react";
 
-const { Sider, Content, Header } = Layout;
-
-const menuItems = [
-  { key: "/", icon: <DashboardOutlined />, label: "仪表盘" },
-  { key: "/exam/1", icon: <FileTextOutlined />, label: "模考复盘" },
-  { key: "/wrong-bank", icon: <BookOutlined />, label: "错题本" },
-  { key: "/insights", icon: <BarChartOutlined />, label: "知识洞察" },
-  { key: "/chat", icon: <RobotOutlined />, label: "AI 顾问" },
-  { key: "/shenlun", icon: <EditOutlined />, label: "申论" },
-  { key: "/notes", icon: <FormOutlined />, label: "笔记链接" },
+const navItems = [
+  { key: "/", label: "仪表盘", icon: <DashboardOutlined /> },
+  { key: "/exam/1", label: "模考复盘", icon: <FileTextOutlined /> },
+  { key: "/insights", label: "知识洞察", icon: <BarChartOutlined /> },
+  { key: "/chat", label: "AI 顾问", icon: <RobotOutlined /> },
+  { key: "/shenlun", label: "申论", icon: <EditOutlined /> },
+  { key: "/notes", label: "笔记链接", icon: <FormOutlined /> },
+  { key: "/changelog", label: "更新日志", icon: <HistoryOutlined /> },
+  { key: "/settings", label: "设置", icon: <SettingOutlined /> },
 ];
 
-export default function AppLayout({
-  children,
-  dark,
-  onToggleDark,
-}: {
-  children: ReactNode;
-  dark: boolean;
-  onToggleDark: () => void;
-}) {
+const bottomKeys = ["/", "/exam/1", "/insights", "/shenlun", "/chat"];
+const bottomLabels: Record<string, string> = {
+  "/": "首页",
+  "/exam/1": "复盘",
+  "/insights": "洞察",
+  "/shenlun": "申论",
+  "/chat": "AI",
+};
+
+export default function AppLayout({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const loc = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 860);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  const isActive = (key: string) => {
+    if (key === "/") return loc.pathname === "/";
+    if (key === "/exam/1") return loc.pathname.startsWith("/exam");
+    return loc.pathname.startsWith(key);
+  };
+
+  const go = (key: string) => {
+    nav(key);
+    setDrawerOpen(false);
+  };
+
+  if (isMobile) {
+    return (
+      <div className="app-shell mobile">
+        <header className="m-header">
+          <Button type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} aria-label="菜单" />
+          <div className="m-brand" onClick={() => go("/")} style={{ cursor: "pointer" }}>
+            <span className="brand-logo">粉</span>粉笔复盘
+          </div>
+          <Button type="text" icon={<SettingOutlined />} onClick={() => go("/settings")} aria-label="设置" />
+        </header>
+
+        <main className="m-content">{children}</main>
+
+        <nav className="m-bottom">
+          {bottomKeys.map((key) => {
+            const item = navItems.find((i) => i.key === key)!;
+            return (
+              <button key={key} className={isActive(key) ? "on" : ""} onClick={() => go(key)}>
+                {item.icon}
+                <span>{bottomLabels[key]}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={220}
+          styles={{ body: { padding: 0 } }}
+        >
+          <div className="brand" style={{ padding: "16px 16px 8px" }}>
+            <span className="brand-logo">粉</span>粉笔复盘
+          </div>
+          <div className="drawer-menu">
+            {navItems.map((it) => (
+              <button key={it.key} className={isActive(it.key) ? "on" : ""} onClick={() => go(it.key)}>
+                {it.icon}
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </Drawer>
+      </div>
+    );
+  }
 
   return (
-    <Layout style={{ minHeight: "100vh" }}>
-      <Sider breakpoint="lg" collapsedWidth="60" width={180}>
-        <div style={{ color: "#1a73e8", fontSize: 16, fontWeight: 700, padding: "12px 16px" }}>📝 粉笔复盘</div>
-        <Menu mode="inline" selectedKeys={[loc.pathname]} items={menuItems} onClick={({ key }) => nav(key)} />
-      </Sider>
-      <Layout>
-        <Content style={{ margin: 0, padding: "12px 16px", fontSize: 15 }}>
-          {children}
-        </Content>
-      </Layout>
-    </Layout>
+    <div className="app-shell">
+      <aside className="side">
+        <div className="brand">
+          <span className="brand-logo">粉</span>粉笔复盘
+        </div>
+        <nav className="side-nav">
+          {navItems.map((it) => (
+            <button key={it.key} className={isActive(it.key) ? "on" : ""} onClick={() => go(it.key)}>
+              {it.icon}
+              {it.label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-foot">
+          备考数据仅保存在本机<br />
+          抓不到模考？先在「设置」里登录粉笔获取 Cookie。
+        </div>
+      </aside>
+      <main className="main-col">{children}</main>
+    </div>
   );
 }

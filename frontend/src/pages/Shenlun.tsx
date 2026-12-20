@@ -1,25 +1,28 @@
 import { useEffect, useState } from "react";
-import { Card, Tabs, Select, Input, Button, message, Collapse, Tag, Space } from "antd";
+import { Card, Tabs, Select, Input, Button, message, Tag, Space } from "antd";
+import { useNavigate } from "react-router-dom";
 import api from "../api/client";
+import { hasConfig } from "../backend/config";
 
 function stripHtml(html: string) {
   return html?.replace(/<[^>]+>/g, "") || "";
 }
 
 export default function Shenlun() {
+  const nav = useNavigate();
   const [exams, setExams] = useState<any[]>([]);
   const [examId, setExamId] = useState<number | null>(null);
   const [questions, setQuestions] = useState<any[]>([]);
   const [materials, setMaterials] = useState<any[]>([]);
   const [fetchKey, setFetchKey] = useState("");
-  const [fetchPid, setFetchPid] = useState("");
-  const [fetchCid, setFetchCid] = useState("");
+  const [fetching, setFetching] = useState(false);
   const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [evalResult, setEvalResult] = useState<any>(null);
+  const [evalResults, setEvalResults] = useState<Record<number, any>>({});
   const [phrases, setPhrases] = useState<any[]>([]);
   const [phraseText, setPhraseText] = useState("");
   const [phraseTag, setPhraseTag] = useState("");
   const [phraseCat, setPhraseCat] = useState("金句");
+  const cookieReady = hasConfig();
 
   useEffect(() => { api.get("/shenlun/exams").then((r) => setExams(r.data)); }, []);
 
@@ -32,9 +35,25 @@ export default function Shenlun() {
   };
 
   const doFetch = async () => {
-    const r = await api.post("/shenlun/fetch", { exam_input: fetchKey, paper_id: fetchPid, check_id: fetchCid });
-    if (r.data.success) { message.success(r.data.exam_name); api.get("/shenlun/exams").then((r) => setExams(r.data)); }
-    else message.error(r.data.error);
+    if (!fetchKey.trim() || fetching) return;
+    setFetching(true);
+    try {
+      // 链接里的 examKey / paperId / checkId 由后端自动解析；Exam Key 单独粘贴也可
+      const r = await api.post("/shenlun/fetch", { exam_input: fetchKey.trim() });
+      if (r.data.success) {
+        message.success(r.data.exam_name);
+        setFetchKey("");
+        api.get("/shenlun/exams").then((res) => {
+          setExams(res.data);
+          if (r.data.saved_id) loadExam(r.data.saved_id);
+        });
+      } else {
+        message.error(r.data.error || "抓取失败");
+      }
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "抓取失败");
+    }
+    setFetching(false);
   };
 
   const saveAnswer = async (qid: number) => {
@@ -45,52 +64,65 @@ export default function Shenlun() {
   const evaluate = async (q: any) => {
     const matText = materials.filter((m: any) => (q._material_idxs || []).includes(m.fenbi_id)).map((m: any) => stripHtml(m.content).slice(0, 500)).join("\n");
     const r = await api.post("/shenlun/evaluate", { question_id: q.id, question: stripHtml(q.content), answer: answers[q.id] || "", materials: matText, question_type: q.question_type, score: String(q.score), word_limit: q.word_limit });
-    setEvalResult(r.data);
+    setEvalResults({ ...evalResults, [q.id]: r.data });
   };
 
   const savePhrase = async () => {
     if (!phraseText) return;
     await api.post("/shenlun/phrases", { content: phraseText, tag: phraseTag, category: phraseCat });
     message.success("已收藏");
+    setPhraseText(""); setPhraseTag("");
     api.get("/shenlun/phrases").then((r) => setPhrases(r.data));
   };
 
   return (
     <div>
-      <h2>📝 申论</h2>
+      <div className="page-head"><div><h2>申论</h2><p>真题练习 · AI 批改 · 素材库</p></div></div>
       <Tabs items={[
         {
           key: "practice", label: "真题练习",
           children: <div>
-            <Collapse items={[{
-              key: "fetch", label: "📥 抓取真题",
-              children: <Space>
-                <Input placeholder="Exam Key" value={fetchKey} onChange={(e) => setFetchKey(e.target.value)} />
-                <Input placeholder="paperId" value={fetchPid} onChange={(e) => setFetchPid(e.target.value)} />
-                <Input placeholder="checkId" value={fetchCid} onChange={(e) => setFetchCid(e.target.value)} />
-                <Button onClick={doFetch}>抓取</Button>
-              </Space>
-            }]} />
-            <Select placeholder="选择试卷" style={{ width: "100%", marginTop: 12 }}
+            <div className="ant-card" style={{ padding: "14px 16px", marginBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}>抓取申论真题</h3>
+                {!cookieReady && <Button size="small" onClick={() => nav("/settings")}>去设置 Cookie</Button>}
+              </div>
+              <div className="fetch-row" style={{ flexWrap: "wrap" }}>
+                <Input
+                  placeholder="粘贴申论试卷链接（或 Exam Key）"
+                  value={fetchKey}
+                  onChange={(e) => setFetchKey(e.target.value)}
+                  onPressEnter={doFetch}
+                />
+                <Button type="primary" onClick={doFetch} loading={fetching} disabled={!fetchKey.trim()}>抓取</Button>
+              </div>
+              <p className="hint">
+                手机操作：在粉笔 App 里打开申论试卷 → 右上角分享 → 复制链接 → 直接粘贴到这里，自动解析 examKey / paperId / checkId，无需电脑。
+              </p>
+            </div>
+
+            <Select placeholder="选择已抓取的申论试卷" style={{ width: "100%" }}
               value={examId} onChange={loadExam}
               options={exams.map((e: any) => ({ value: e.id, label: `${e.name?.slice(0, 30)} (${e.date})` }))} />
+
             {questions.map((q: any) => {
               const qMats = materials.filter((m: any) => (q._material_idxs || []).includes(m.fenbi_id));
+              const ev = evalResults[q.id];
               return (
                 <Card key={q.id} style={{ marginTop: 12 }} title={`${q.question_number} - ${q.question_type} (${q.score}分, ${q.word_limit}字)`}>
-                  {qMats.map((m: any) => <div key={m.id}><div dangerouslySetInnerHTML={{ __html: m.content?.slice(0, 3000) }} style={{ background: "#f9f9f9", padding: 12, borderRadius: 4, marginBottom: 8, maxHeight: 200, overflow: "auto" }} /></div>)}
+                  {qMats.map((m: any) => <div key={m.id}><div dangerouslySetInnerHTML={{ __html: m.content?.slice(0, 3000) }} style={{ background: "#f9f9f9", padding: 12, borderRadius: 8, marginBottom: 8, maxHeight: 200, overflow: "auto" }} /></div>)}
                   <div dangerouslySetInnerHTML={{ __html: q.content }} style={{ marginTop: 8 }} />
                   <Input.TextArea rows={6} placeholder="在此作答..." value={answers[q.id] || ""}
                     onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} style={{ marginTop: 8 }} />
-                  <Space style={{ marginTop: 8 }}>
-                    <Button onClick={() => saveAnswer(q.id)}>💾 保存</Button>
-                    <Button type="primary" onClick={() => evaluate(q)}>🤖 AI 批改</Button>
+                  <Space style={{ marginTop: 8 }} wrap>
+                    <Button onClick={() => saveAnswer(q.id)}>保存</Button>
+                    <Button type="primary" onClick={() => evaluate(q)}>AI 批改</Button>
                   </Space>
-                  {evalResult && <Card size="small" style={{ marginTop: 8 }}>
-                    <p><Tag color="blue">总评 {evalResult.total_score}/100</Tag></p>
-                    <p>内容 {evalResult.content_score} | 结构 {evalResult.structure_score} | 语言 {evalResult.language_score}</p>
-                    <p>点评：{evalResult.comments}</p>
-                    <p>改进：{evalResult.improvement}</p>
+                  {ev && <Card size="small" style={{ marginTop: 8 }}>
+                    <p><Tag color="blue">总评 {ev.total_score}/100</Tag></p>
+                    <p>内容 {ev.content_score} | 结构 {ev.structure_score} | 语言 {ev.language_score}</p>
+                    <p>点评：{ev.comments}</p>
+                    <p>改进：{ev.improvement}</p>
                   </Card>}
                 </Card>
               );
@@ -100,11 +132,11 @@ export default function Shenlun() {
         {
           key: "phrases", label: "素材库",
           children: <div>
-            <Space style={{ marginBottom: 8 }}>
+            <Space direction="vertical" style={{ marginBottom: 8, width: "100%" }}>
               <Input placeholder="内容" value={phraseText} onChange={(e) => setPhraseText(e.target.value)} />
               <Input placeholder="标签" value={phraseTag} onChange={(e) => setPhraseTag(e.target.value)} />
-              <Select value={phraseCat} onChange={setPhraseCat} options={["金句", "模板", "规范表述", "领导人讲话", "名言"].map((s) => ({ value: s, label: s }))} />
-              <Button onClick={savePhrase}>收藏</Button>
+              <Select value={phraseCat} onChange={setPhraseCat} options={["金句", "模板", "规范表述", "领导人讲话", "名言"].map((s) => ({ value: s, label: s }))} style={{ width: "100%" }} />
+              <Button onClick={savePhrase} block>收藏</Button>
             </Space>
             {phrases.map((p: any) => (
               <Card key={p.id} size="small"><Tag>{p.category}</Tag> {p.tag && <Tag color="blue">{p.tag}</Tag>} {p.content}</Card>

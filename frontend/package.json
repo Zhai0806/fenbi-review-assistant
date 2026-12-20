@@ -11,6 +11,10 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.2.5",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
     "antd": "^6.4.4",
     "axios": "^1.18.0",
     "dayjs": "^1.11.21",
@@ -18,7 +22,8 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.18.0",
-    "recharts": "^3.8.1"
+    "recharts": "^3.8.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
