@@ -11,6 +11,7 @@ import Shenlun from "./pages/Shenlun";
 import Settings from "./pages/Settings";
 import Changelog from "./pages/Changelog";
 import VideoNotes from "./pages/VideoNotes";
+import UpdateNotice from "./components/UpdateNotice";
 
 export default function App() {
   return (
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/changelog" element={<Changelog />} />
           </Routes>
         </AppLayout>
+        <UpdateNotice />
       </HashRouter>
     </ConfigProvider>
   );
