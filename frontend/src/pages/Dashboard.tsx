@@ -9,7 +9,9 @@ import {
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
-import { hasConfig } from "../backend/config";
+import { hasCookie } from "../backend/config";
+import { fmtDate } from "../backend/activity";
+import ActivityHeatmap from "../components/ActivityHeatmap";
 
 function fmtMinutes(sec: number): string {
   const m = Math.round((sec || 0) / 60);
@@ -93,11 +95,11 @@ export default function Dashboard() {
   [1, 3, 7, 14].forEach((day) => {
     const target = new Date(today);
     target.setDate(today.getDate() - day);
-    const dateStr = target.toISOString().slice(0, 10);
+    const dateStr = fmtDate(target);
     exams.filter((e: any) => e.date === dateStr).forEach((e: any) => reminders.push({ day, exam: e }));
   });
 
-  const cookieReady = hasConfig();
+  const cookieReady = hasCookie();
   const fetchedKeys = new Set<string>(exams.map((e: any) => e.key).filter(Boolean));
 
   return (
@@ -169,6 +171,10 @@ export default function Dashboard() {
             ))
           )}
         </div>
+      </div>
+
+      <div className="ant-card" style={{ padding: "16px 18px", marginBottom: 14 }}>
+        <ActivityHeatmap />
       </div>
 
       <div className="ant-card" style={{ padding: "16px 18px" }}>

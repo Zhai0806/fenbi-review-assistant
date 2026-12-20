@@ -5,6 +5,7 @@ import { OrderedListOutlined, FileTextOutlined, SearchOutlined } from "@ant-desi
 import { marked } from "marked";
 import api from "../api/client";
 import { runDiagnose as runDiagnoseBackend } from "../backend/api";
+import { hasApiKey } from "../backend/config";
 
 const MOD_ORDER = ["政治理论", "常识判断", "言语理解与表达", "数量关系", "判断推理", "资料分析",
   "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
@@ -36,12 +37,33 @@ export default function ExamReview() {
   useEffect(() => {
     if (!examId) return; nav(`/exam/${examId}`, { replace: true });
     Promise.all([api.get(`/exams/${examId}`), api.get("/diagnoses", { params: { exam_id: examId } })]).then(([e, d]) => {
-      setExam(e.data); setPDiags(d.data);
+      if (e.data?.error) {
+        // 该模考不存在（例如导航默认 /exam/1 已被删除），回退到最近一场
+        api.get("/exams").then((r2) => {
+          const list = r2.data || [];
+          if (list.length && list[0].id !== examId) setExamId(list[0].id);
+          else setExam(null);
+        });
+        return;
+      }
+      setExam(e.data); setPDiags(d.data || []);
       if (e.data.summary) setExamSummary(e.data.summary);
     });
   }, [examId]);
 
+  const applyNote = (key: string, note: string) => {
+    setExam((prev: any) => prev ? {
+      ...prev,
+      questions: (prev.questions || []).map((q: any) => (q.key === key ? { ...q, user_note: note } : q)),
+    } : prev);
+  };
+
   const runDiagnose = async () => {
+    if (!hasApiKey()) {
+      message.warning("请先到「设置」填写 DeepSeek API Key，才能使用 AI 诊断");
+      nav("/settings");
+      return;
+    }
     setDiagnosing(true);
     setExamSummary("");
     diagAbortRef.current = false;
@@ -87,7 +109,6 @@ export default function ExamReview() {
   const qs: any[] = exam.questions || [];
   const mats = exam.materials || [];
   const matByGid: Record<string, any> = {}; mats.forEach((m: any) => matByGid[m.globalId] = m);
-  const diagMap: Record<string, any> = {}; pDiags.forEach((d: any) => diagMap[d.question_key] = d);
   // 诊断总览中资料分析按材料分组（避免同一材料重复显示）
   const diagMatGroups: Record<string, any[]> = {};
   const diagNoMat: any[] = [];
@@ -104,7 +125,8 @@ export default function ExamReview() {
       diagNoMat.push(d);
     }
   });
-  const hasDiag = (q: any) => !!diagMap[q.key];
+  const diagKeys = new Set(pDiags.map((d: any) => d.question_key));
+  const hasDiag = (q: any) => diagKeys.has(q.key);
   const hasNote = (q: any) => !!(q.user_note && q.user_note.trim());
 
   const modQs: Record<string, any[]> = {};
@@ -124,6 +146,8 @@ export default function ExamReview() {
       matGroups[mk].push(q);
     });
   });
+  // 没有归属材料的资料分析题（避免因 matGroups 为空整组题不渲染）
+  const dataNoMatQs = (modQs["资料分析"] || []).filter((q: any) => !(q.materialKeys || []).length);
 
   return (
     <div className="exam-review" style={{ maxWidth: "100%", textAlign: "left" }}>
@@ -288,17 +312,34 @@ export default function ExamReview() {
                 <div className="material-pane" style={{ flex: 1.5, background: "#fafafa", padding: 12, borderRadius: 6, fontSize: 14, lineHeight: 2, height: "80vh", overflow: "auto" }}
                   dangerouslySetInnerHTML={{ __html: (mat?.content || "").replace(/src="\/\//g, 'src="https://') }} />
                 <div style={{ flex: 1, overflow: "auto", height: "80vh" }}>
-                  {gqs.map((q: any) => <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
+                  {gqs.map((q: any) => (
+                    <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>
+                      <QuestionBlock q={q} open={!!noteKeys[q.key]} onToggle={() => setNoteKeys((prev) => ({ ...prev, [q.key]: !prev[q.key] }))} onSaved={applyNote} hasNote={hasNote} />
+                    </div>
+                  ))}
                 </div>
               </div>
             );
           })}
+          {dataNoMatQs.length > 0 && (
+            <div>
+              {dataNoMatQs.map((q: any) => (
+                <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>
+                  <QuestionBlock q={q} open={!!noteKeys[q.key]} onToggle={() => setNoteKeys((prev) => ({ ...prev, [q.key]: !prev[q.key] }))} onSaved={applyNote} hasNote={hasNote} />
+                </div>
+              ))}
+            </div>
+          )}
           </div>);
         }
         return (
           <div key={mod} style={{ marginBottom: 24 }}>
             <h3 style={{ borderBottom: "2px solid #2f6fed", paddingBottom: 4, fontSize: 15, textAlign: "left" }}>{mod}</h3>
-            {mq.map((q: any) => <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>{Q(q, noteKeys, setNoteKeys, diagMap, hasNote)}</div>)}
+            {mq.map((q: any) => (
+              <div key={q.key} ref={(el) => { qRefs.current[q.key] = el; }}>
+                <QuestionBlock q={q} open={!!noteKeys[q.key]} onToggle={() => setNoteKeys((prev) => ({ ...prev, [q.key]: !prev[q.key] }))} onSaved={applyNote} hasNote={hasNote} />
+              </div>
+            ))}
           </div>
         );
       })}
@@ -380,10 +421,76 @@ function numBox(q: any, i: number, scrollTo: any, hasDiag: any, hasNote: any) {
   );
 }
 
-function Q(q: any, noteKeys: Record<string, boolean>, setNoteKeys: any, diagMap: Record<string, any>, hasNote: (q: any) => boolean) {
+function QuestionBlock({
+  q,
+  open,
+  onToggle,
+  onSaved,
+  hasNote,
+}: {
+  q: any;
+  open: boolean;
+  onToggle: () => void;
+  onSaved: (key: string, note: string) => void;
+  hasNote: (q: any) => boolean;
+}) {
   const wrong = !q.is_correct;
   const correct = String(q.correct_answer);
   const yours = String(q.your_answer);
+  const [title, setTitle] = useState(q.source?.slice(0, 25) || "错题");
+  const [note, setNote] = useState(q.user_note || "");
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    setNote(q.user_note || "");
+  }, [q.user_note]);
+
+  const saveNote = async (): Promise<boolean> => {
+    if (!q.key) {
+      message.error("这道题缺少题目编号，无法保存笔记");
+      return false;
+    }
+    setSaving(true);
+    try {
+      await api.put(`/questions/${encodeURIComponent(q.key)}`, { user_note: note });
+      onSaved(q.key, note);
+      message.success("笔记已保存");
+      return true;
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "保存失败");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncNote = async () => {
+    if (!note.trim()) {
+      message.warning("请先填写笔记内容，再同步到笔记库");
+      return;
+    }
+    if (!q.key) {
+      message.error("这道题缺少题目编号，无法保存笔记");
+      return;
+    }
+    setSyncing(true);
+    try {
+      await api.put(`/questions/${encodeURIComponent(q.key)}`, { user_note: note });
+      onSaved(q.key, note);
+      const t = title.trim() || q.source?.slice(0, 25) || "错题";
+      await api.post("/notes", {
+        title: t,
+        content: `来源：${q.source || ""}\n\n${note.trim()}`,
+      });
+      message.success("已同步到笔记库");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "同步失败");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div id={q.key} style={{ marginBottom: 20, padding: "12px 0", borderBottom: "1px solid #eee", textAlign: "left" }}>
       <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
@@ -405,15 +512,26 @@ function Q(q: any, noteKeys: Record<string, boolean>, setNoteKeys: any, diagMap:
       <div style={{ display: "flex", gap: 24, fontSize: 14, color: "#555", marginTop: 6, flexWrap: "wrap" }}>
         <span>✅ 正确：{idxToL(correct)}</span><span>🖊 你的：{idxToL(yours)}</span><span>⏱ {q.time_sec || "-"}s</span>
         {wrong && <span>📊 全站：{((q.global_ratio || 0) * 100).toFixed(0)}%</span>}
-        <span style={{ cursor: "pointer", color: "#2f6fed" }} onClick={() => setNoteKeys({ ...noteKeys, [q.key]: !noteKeys[q.key] })}>📝 笔记</span>
+        <span style={{ cursor: "pointer", color: "#2f6fed" }} onClick={onToggle}>📝 笔记</span>
       </div>
-      {noteKeys[q.key] && (
+      {open && (
         <div style={{ marginTop: 8, padding: 8, background: "#fafafa", borderRadius: 6 }}>
-          <input placeholder="笔记标题" defaultValue={q.source?.slice(0, 25) || "错题"} style={{ width: "100%", padding: "4px 8px", fontSize: 14, marginBottom: 4, border: "1px solid #ddd", borderRadius: 4 }} id={`nt_${q.key}`} />
-          <textarea defaultValue={q.user_note || ""} placeholder="笔记内容..." rows={3} style={{ width: "100%", padding: "4px 8px", fontSize: 14, border: "1px solid #ddd", borderRadius: 4 }} id={`nc_${q.key}`} />
-          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-            <button onClick={() => { const c = (document.getElementById(`nc_${q.key}`) as HTMLTextAreaElement)?.value || ""; api.put(`/questions/${q.key}`, { user_note: c }); }}>💾 保存</button>
-            <button onClick={() => { const t = (document.getElementById(`nt_${q.key}`) as HTMLInputElement)?.value || ""; const c = (document.getElementById(`nc_${q.key}`) as HTMLTextAreaElement)?.value || ""; api.put(`/questions/${q.key}`, { user_note: c }); if (c) api.post("/notes", { title: t, content: `来源：${q.source}\n\n${c}` }); }}>📤 同步至笔记库</button>
+          <input
+            placeholder="笔记标题"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            style={{ width: "100%", padding: "4px 8px", fontSize: 14, marginBottom: 4, border: "1px solid #ddd", borderRadius: 4 }}
+          />
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="记下这道题的错因、技巧或易错点..."
+            rows={3}
+            style={{ width: "100%", padding: "4px 8px", fontSize: 14, border: "1px solid #ddd", borderRadius: 4 }}
+          />
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <Button size="small" onClick={saveNote} loading={saving} disabled={syncing}>保存笔记</Button>
+            <Button size="small" type="primary" onClick={syncNote} loading={syncing} disabled={saving}>同步至笔记库</Button>
           </div>
         </div>
       )}

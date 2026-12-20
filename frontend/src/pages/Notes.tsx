@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
-import { Tabs, Input, Button, List, Card, Popconfirm, message, Space, Spin } from "antd";
-import { FileTextOutlined } from "@ant-design/icons";
-import { marked } from "marked";
+import { Tabs, Input, Button, List, Card, Popconfirm, message, Space } from "antd";
 import api from "../api/client";
 
 export default function Notes() {
   const [notes, setNotes] = useState<any[]>([]);
   const [links, setLinks] = useState<any[]>([]);
-  const [reports, setReports] = useState<any[]>([]);
-  const [reportContent, setReportContent] = useState("");
-  const [reportLoading, setReportLoading] = useState(false);
   const [ntitle, setNtitle] = useState("");
   const [ncontent, setNcontent] = useState("");
   const [lname, setLname] = useState("");
@@ -19,34 +14,37 @@ export default function Notes() {
   useEffect(() => {
     api.get("/notes").then((r) => setNotes(r.data));
     api.get("/links").then((r) => setLinks(r.data));
-    api.get("/reports").then((r) => setReports(r.data));
   }, []);
 
-  const loadReport = async (name: string) => {
-    setReportLoading(true);
-    const r = await api.get(`/reports/${encodeURIComponent(name)}`);
-    setReportContent(r.data.content || "");
-    setReportLoading(false);
-  };
-
   const addNote = async () => {
-    if (!ntitle) return;
-    await api.post("/notes", { title: ntitle, content: ncontent });
-    setNtitle(""); setNcontent("");
-    const r = await api.get("/notes"); setNotes(r.data);
-    message.success("已保存");
+    if (!ntitle.trim()) { message.warning("请先填写笔记标题"); return; }
+    if (!ncontent.trim()) { message.warning("请先填写笔记内容"); return; }
+    try {
+      await api.post("/notes", { title: ntitle.trim(), content: ncontent.trim() });
+      setNtitle(""); setNcontent("");
+      const r = await api.get("/notes"); setNotes(r.data);
+      message.success("已保存到笔记库");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "保存失败");
+    }
   };
 
   const delNote = async (id: number) => {
-    await api.delete(`/notes/${id}`);
-    setNotes(notes.filter((n) => n.id !== id));
+    try {
+      await api.delete(`/notes/${id}`);
+      setNotes(notes.filter((n) => n.id !== id));
+      message.success("已删除");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "删除失败");
+    }
   };
 
   const addLink = async () => {
-    if (!lname || !lurl) return;
-    await api.post("/links", { name: lname, url: lurl, desc: ldesc });
+    if (!lname.trim() || !lurl.trim()) { message.warning("请填写名称和 URL"); return; }
+    await api.post("/links", { name: lname.trim(), url: lurl.trim(), desc: ldesc.trim() });
     setLname(""); setLurl(""); setLdesc("");
     const r = await api.get("/links"); setLinks(r.data);
+    message.success("已添加链接");
   };
 
   const delLink = async (i: number) => {
@@ -56,7 +54,7 @@ export default function Notes() {
 
   return (
     <div>
-      <div className="page-head"><div><h2>笔记链接</h2><p>备考笔记 · 常用链接 · 报告</p></div></div>
+      <div className="page-head"><div><h2>笔记库</h2><p>复盘笔记 · 视频笔记 · 常用链接</p></div></div>
       <Tabs items={[
         {
           key: "notes", label: "📝 笔记",
@@ -70,7 +68,7 @@ export default function Notes() {
               renderItem={(n: any) => (
                 <Card size="small" style={{ marginBottom: 8 }} title={n.title}
                   extra={<Popconfirm title="删除?" onConfirm={() => delNote(n.id)}><Button size="small" danger>删除</Button></Popconfirm>}>
-                  <p style={{ whiteSpace: "pre-wrap" }}>{n.content}</p>
+                  <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{n.content}</p>
                   <small style={{ color: "#999" }}>{n.updated_at || n.created_at}</small>
                 </Card>
               )} />
@@ -79,7 +77,7 @@ export default function Notes() {
         {
           key: "links", label: "🔗 链接",
           children: <div>
-            <Space style={{ marginBottom: 8 }}>
+            <Space style={{ marginBottom: 8, flexWrap: "wrap" }}>
               <Input placeholder="名称" value={lname} onChange={(e) => setLname(e.target.value)} />
               <Input placeholder="URL" value={lurl} onChange={(e) => setLurl(e.target.value)} />
               <Input placeholder="备注" value={ldesc} onChange={(e) => setLdesc(e.target.value)} />
@@ -92,30 +90,6 @@ export default function Notes() {
                   {l.desc && <span style={{ color: "#999", marginLeft: 8 }}>{l.desc}</span>}
                 </List.Item>
               )} />
-          </div>
-        },
-        {
-          key: "reports", label: "📊 报告",
-          children: <div className="stack-col" style={{ display: "flex", gap: 16, height: "calc(100vh - 200px)" }}>
-            <div className="report-list" style={{ width: 260, borderRight: "1px solid #eee", overflow: "auto" }}>
-              <List dataSource={reports} size="small"
-                renderItem={(r: any) => (
-                  <List.Item style={{ cursor: "pointer", padding: "6px 8px" }}
-                    onClick={() => loadReport(r.name)}>
-                    <FileTextOutlined style={{ marginRight: 8 }} />
-                    <span style={{ fontSize: 13 }}>{r.name.replace('.md', '')}</span>
-                  </List.Item>
-                )} />
-            </div>
-            <div style={{ flex: 1, overflow: "auto" }}>
-              {reportLoading ? <Spin /> : (
-                reportContent ? (
-                  <div dangerouslySetInnerHTML={{ __html: marked.parse(reportContent, { breaks: true }) as string }} />
-                ) : (
-                  <div style={{ color: "#999", textAlign: "center", padding: 40 }}>点击左侧文件名查看报告</div>
-                )
-              )}
-            </div>
           </div>
         },
       ]} />

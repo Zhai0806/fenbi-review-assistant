@@ -1,5 +1,6 @@
 import { HashRouter, Routes, Route } from "react-router-dom";
 import { ConfigProvider, theme } from "antd";
+import zhCN from "antd/locale/zh_CN";
 import AppLayout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import ExamReview from "./pages/ExamReview";
@@ -9,10 +10,12 @@ import Notes from "./pages/Notes";
 import Shenlun from "./pages/Shenlun";
 import Settings from "./pages/Settings";
 import Changelog from "./pages/Changelog";
+import VideoNotes from "./pages/VideoNotes";
 
 export default function App() {
   return (
     <ConfigProvider
+      locale={zhCN}
       theme={{
         algorithm: theme.defaultAlgorithm,
         token: {
@@ -48,6 +51,7 @@ export default function App() {
             <Route path="/notes" element={<Notes />} />
             <Route path="/shenlun" element={<Shenlun />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/video-notes" element={<VideoNotes />} />
             <Route path="/changelog" element={<Changelog />} />
           </Routes>
         </AppLayout>

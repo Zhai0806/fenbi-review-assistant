@@ -219,3 +219,40 @@ h4 { font-size: 14px !important; }
   .chat-side { width: 100% !important; max-height: 140px !important; overflow-y: auto !important; border-right: none !important; border-bottom: 1px solid #eee !important; }
   .report-list { width: 100% !important; max-height: 180px !important; border-right: none !important; border-bottom: 1px solid #eee !important; }
 }
+
+/* ── 视频笔记 Markdown 结果 ── */
+.video-result { font-size: 13px; line-height: 1.85; color: #334155; word-break: break-word; }
+.video-result h1 { font-size: 19px !important; margin: 0 0 10px; }
+.video-result h2 { font-size: 16px !important; margin: 18px 0 8px; padding-left: 8px; border-left: 3px solid var(--primary); }
+.video-result h3 { font-size: 14px !important; margin: 14px 0 6px; }
+.video-result ul, .video-result ol { padding-left: 20px; margin: 6px 0; }
+.video-result p { margin: 6px 0; }
+.video-result code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+.video-result pre { background: #f8faff; padding: 10px; border-radius: 8px; overflow-x: auto; }
+.video-result table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.video-result td, .video-result th { border: 1px solid var(--line); padding: 4px 8px; }
+.video-result img { max-width: 100%; height: auto; }
+
+/* ── 学习热力图（GitHub 贡献图风格） ── */
+.hm-scroll { overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.hm-inner { display: inline-block; min-width: 100%; }
+.hm-months { display: flex; align-items: center; height: 16px; margin-bottom: 2px; }
+.hm-weekdays-spacer { width: 22px; flex: 0 0 22px; }
+.hm-month { width: 15px; flex: 0 0 15px; overflow: visible; white-space: nowrap; font-size: 10px; color: #94a3b8; }
+.hm-body { display: flex; align-items: flex-start; }
+.hm-weekdays { display: flex; flex-direction: column; width: 22px; flex: 0 0 22px; }
+.hm-weekdays span { height: 12px; margin-bottom: 3px; font-size: 9px; line-height: 12px; color: #94a3b8; }
+.hm-weeks { display: flex; }
+.hm-week { display: flex; flex-direction: column; margin-right: 3px; }
+.hm-week:last-child { margin-right: 0; }
+.hm-cell-wrap { display: block; width: 12px; height: 12px; margin-bottom: 3px; }
+.hm-cell { display: block; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 2.5px; cursor: pointer; outline: none; box-sizing: border-box; }
+.hm-cell.lv0 { cursor: default; }
+.hm-cell.makeupable { cursor: pointer; }
+.hm-cell.sel { box-shadow: 0 0 0 1.5px #1e293b; }
+.hm-cell.makeup { position: relative; overflow: hidden; }
+.hm-cell.makeup::after { content: ""; position: absolute; top: 0; right: 0; width: 5px; height: 5px; background: #f59e0b; border-bottom-left-radius: 3px; }
+.hm-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.hm-detail { font-size: 12px; color: #475569; }
+.hm-legend { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #94a3b8; }
+.hm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2.5px; }

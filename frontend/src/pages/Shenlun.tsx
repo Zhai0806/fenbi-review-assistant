@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, Tabs, Select, Input, Button, message, Tag, Space } from "antd";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
-import { hasConfig } from "../backend/config";
+import { hasCookie, hasApiKey } from "../backend/config";
 
 function stripHtml(html: string) {
   return html?.replace(/<[^>]+>/g, "") || "";
@@ -16,21 +16,27 @@ export default function Shenlun() {
   const [materials, setMaterials] = useState<any[]>([]);
   const [fetchKey, setFetchKey] = useState("");
   const [fetching, setFetching] = useState(false);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [evalResults, setEvalResults] = useState<Record<number, any>>({});
+  const [evaluating, setEvaluating] = useState<Record<number, boolean>>({});
   const [phrases, setPhrases] = useState<any[]>([]);
   const [phraseText, setPhraseText] = useState("");
   const [phraseTag, setPhraseTag] = useState("");
   const [phraseCat, setPhraseCat] = useState("金句");
-  const cookieReady = hasConfig();
+  const cookieReady = hasCookie();
 
-  useEffect(() => { api.get("/shenlun/exams").then((r) => setExams(r.data)); }, []);
+  useEffect(() => {
+    api.get("/shenlun/exams").then((r) => setExams(r.data));
+    api.get("/shenlun/phrases").then((r) => setPhrases(r.data || []));
+  }, []);
 
   const loadExam = (id: number) => {
     setExamId(id);
     api.get(`/shenlun/exams/${id}`).then((r) => {
-      setQuestions(r.data.questions);
-      setMaterials(r.data.materials);
+      setQuestions(r.data.questions || []);
+      setMaterials(r.data.materials || []);
+      setAnswers(r.data.answers || {});
+      setEvalResults({});
     });
   };
 
@@ -57,22 +63,62 @@ export default function Shenlun() {
   };
 
   const saveAnswer = async (qid: number) => {
-    await api.post("/shenlun/answers", { question_id: qid, answer_text: answers[qid] || "" });
-    message.success("已保存");
+    try {
+      await api.post("/shenlun/answers", { question_id: qid, answer_text: answers[qid] || "" });
+      message.success("已保存作答");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "保存失败");
+    }
   };
 
   const evaluate = async (q: any) => {
-    const matText = materials.filter((m: any) => (q._material_idxs || []).includes(m.fenbi_id)).map((m: any) => stripHtml(m.content).slice(0, 500)).join("\n");
-    const r = await api.post("/shenlun/evaluate", { question_id: q.id, question: stripHtml(q.content), answer: answers[q.id] || "", materials: matText, question_type: q.question_type, score: String(q.score), word_limit: q.word_limit });
-    setEvalResults({ ...evalResults, [q.id]: r.data });
+    if (!hasApiKey()) {
+      message.warning("请先到「设置」填写 DeepSeek API Key，才能使用 AI 批改");
+      nav("/settings");
+      return;
+    }
+    if (!(answers[q.id] || "").trim()) {
+      message.warning("请先作答，再使用 AI 批改");
+      return;
+    }
+    setEvaluating((prev) => ({ ...prev, [q.id]: true }));
+    try {
+      const matText = materials.filter((m: any) => (q._material_idxs || []).includes(m.fenbi_id)).map((m: any) => stripHtml(m.content).slice(0, 500)).join("\n");
+      const r = await api.post("/shenlun/evaluate", { question_id: q.id, question: stripHtml(q.content), answer: answers[q.id] || "", materials: matText, question_type: q.question_type, score: String(q.score), word_limit: q.word_limit });
+      const ev = r.data || {};
+      setEvalResults((prev) => ({ ...prev, [q.id]: ev }));
+      if (ev.total_score === 0 && String(ev.comments || "").startsWith("批改失败")) {
+        message.warning(ev.comments);
+      }
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "批改失败");
+    }
+    setEvaluating((prev) => ({ ...prev, [q.id]: false }));
   };
 
   const savePhrase = async () => {
-    if (!phraseText) return;
-    await api.post("/shenlun/phrases", { content: phraseText, tag: phraseTag, category: phraseCat });
-    message.success("已收藏");
-    setPhraseText(""); setPhraseTag("");
-    api.get("/shenlun/phrases").then((r) => setPhrases(r.data));
+    if (!phraseText.trim()) {
+      message.warning("请先填写素材内容");
+      return;
+    }
+    try {
+      await api.post("/shenlun/phrases", { content: phraseText.trim(), tag: phraseTag.trim(), category: phraseCat });
+      message.success("已收藏");
+      setPhraseText(""); setPhraseTag("");
+      api.get("/shenlun/phrases").then((r) => setPhrases(r.data || []));
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "收藏失败");
+    }
+  };
+
+  const delPhrase = async (id: number) => {
+    try {
+      await api.delete(`/shenlun/phrases/${id}`);
+      api.get("/shenlun/phrases").then((r) => setPhrases(r.data || []));
+      message.success("已删除");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "删除失败");
+    }
   };
 
   return (
@@ -116,7 +162,7 @@ export default function Shenlun() {
                     onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} style={{ marginTop: 8 }} />
                   <Space style={{ marginTop: 8 }} wrap>
                     <Button onClick={() => saveAnswer(q.id)}>保存</Button>
-                    <Button type="primary" onClick={() => evaluate(q)}>AI 批改</Button>
+                    <Button type="primary" loading={!!evaluating[q.id]} onClick={() => evaluate(q)}>AI 批改</Button>
                   </Space>
                   {ev && <Card size="small" style={{ marginTop: 8 }}>
                     <p><Tag color="blue">总评 {ev.total_score}/100</Tag></p>
@@ -139,7 +185,10 @@ export default function Shenlun() {
               <Button onClick={savePhrase} block>收藏</Button>
             </Space>
             {phrases.map((p: any) => (
-              <Card key={p.id} size="small"><Tag>{p.category}</Tag> {p.tag && <Tag color="blue">{p.tag}</Tag>} {p.content}</Card>
+              <Card key={p.id} size="small" style={{ marginBottom: 8 }}
+                extra={<Button size="small" danger type="text" onClick={() => delPhrase(p.id)}>删除</Button>}>
+                <Tag>{p.category}</Tag> {p.tag && <Tag color="blue">{p.tag}</Tag>} {p.content}
+              </Card>
             ))}
           </div>
         },

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Input, Button, List, Select, Space, message, Spin, Card } from "antd";
+import { Input, Button, List, Space, message, Spin, Modal } from "antd";
 import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import { marked } from "marked";
 import api from "../api/client";
@@ -10,8 +10,9 @@ export default function AIChat() {
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const [newName, setNewName] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
-  const chatAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     api.get("/chat/conversations").then(async (r) => {
@@ -27,51 +28,61 @@ export default function AIChat() {
     });
   }, []);
 
-  const loadMessages = (cid: string) => {
-    api.get(`/chat/conversations`).then((r) => {
-      setConvs(r.data);
-    });
-  };
-
   const send = async () => {
-    if (!input.trim() || !activeId) return;
+    if (!input.trim() || loading) return;
     setLoading(true);
     setMessages((m) => [...m, { role: "user", content: input }]);
     const q = input; setInput("");
-    const controller = new AbortController();
-    chatAbortRef.current = controller;
     try {
-      const r = await api.post("/chat/send", { query: q }, { signal: controller.signal });
-      setMessages(r.data.messages);
-    } catch (e: any) {
-      if (e.name === 'CanceledError' || e.code === 'ERR_CANCELED') {
-        // 用户主动取消，消息已保存到后端，刷新即可
-      } else {
-        message.error(e?.response?.data?.detail || "发送失败");
+      let cid = activeId;
+      if (!cid) {
+        // 首次使用还没有会话时自动创建一个，避免点击发送无反应
+        await api.post("/chat/conversations", { name: "行测复盘" });
+        const cr = await api.get("/chat/conversations");
+        setConvs(cr.data);
+        const a = (cr.data || []).find((c: any) => c.active) || cr.data?.[0];
+        if (a) {
+          cid = a.id;
+          setActiveId(a.id);
+        }
       }
+      if (!cid) throw new Error("无法创建会话");
+      const r = await api.post("/chat/send", { query: q });
+      setMessages(r.data.messages || []);
+      const list = await api.get("/chat/conversations");
+      setConvs(list.data);
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "发送失败");
     }
     setLoading(false);
-    chatAbortRef.current = null;
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const cancelSend = () => {
-    chatAbortRef.current?.abort();
+  const newConv = () => {
+    setNewName("");
+    setNewOpen(true);
   };
 
-  const newConv = async () => {
-    const name = prompt("会话名称：") || "新对话";
-    await api.post("/chat/conversations", { name });
-    const r = await api.get("/chat/conversations");
-    setConvs(r.data);
-    const active = r.data.find((c: any) => c.active);
-    if (active) { setActiveId(active.id); setMessages([]); }
+  const confirmNewConv = async () => {
+    const name = newName.trim() || `新对话 ${new Date().toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+    try {
+      await api.post("/chat/conversations", { name });
+      const r = await api.get("/chat/conversations");
+      setConvs(r.data);
+      const active = r.data.find((c: any) => c.active);
+      if (active) { setActiveId(active.id); setMessages([]); }
+      setNewOpen(false);
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || "创建会话失败");
+    }
   };
 
   const switchConv = async (cid: string) => {
     const r = await api.post(`/chat/conversations/${cid}/activate`);
     setActiveId(cid);
     setMessages(r.data.messages || []);
+    const list = await api.get("/chat/conversations");
+    setConvs(list.data);
   };
 
   const delConv = async (cid: string) => {
@@ -79,8 +90,15 @@ export default function AIChat() {
     const r = await api.get("/chat/conversations");
     setConvs(r.data);
     if (activeId === cid) {
-      const a = r.data[0];
-      if (a) { setActiveId(a.id); setMessages([]); }
+      const a = (r.data || []).find((c: any) => c.active) || r.data?.[0];
+      if (a) {
+        setActiveId(a.id);
+        const mr = await api.post(`/chat/conversations/${a.id}/activate`);
+        setMessages(mr.data.messages || []);
+      } else {
+        setActiveId("");
+        setMessages([]);
+      }
     }
   };
 
@@ -120,17 +138,33 @@ export default function AIChat() {
           <Space.Compact style={{ width: "100%" }}>
             <Input.TextArea value={input} onChange={(e) => setInput(e.target.value)}
               onPressEnter={(e) => { if (!e.shiftKey) { e.preventDefault(); send(); } }}
-              placeholder="输入问题...（Enter发送，Shift+Enter换行）"
+              placeholder={loading ? "AI 正在思考..." : "输入问题...（Enter发送，Shift+Enter换行）"}
               autoSize={{ minRows: 1, maxRows: 6 }}
+              disabled={loading}
               style={{ resize: 'none' }} />
-            {loading ? (
-              <Button danger onClick={cancelSend}>停止</Button>
-            ) : (
-              <Button type="primary" onClick={send}>发送</Button>
-            )}
+            <Button type="primary" onClick={send} loading={loading} disabled={!input.trim()}>
+              {loading ? "思考中" : "发送"}
+            </Button>
           </Space.Compact>
         </div>
       </div>
+
+      <Modal
+        open={newOpen}
+        title="新建对话"
+        okText="创建"
+        cancelText="取消"
+        onOk={confirmNewConv}
+        onCancel={() => setNewOpen(false)}
+      >
+        <Input
+          placeholder="会话名称（不填则自动命名）"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onPressEnter={confirmNewConv}
+          style={{ marginTop: 8 }}
+        />
+      </Modal>
     </div>
   );
 }

@@ -623,6 +623,9 @@ export class KnowledgeDB {
   saveShenlunPhrase(content: string, tag: string, category: string): void {
     dbRun("INSERT INTO shenlun_phrases (content, tag, category) VALUES (?, ?, ?)", [content, tag, category || "金句"]);
   }
+  deleteShenlunPhrase(id: number): void {
+    dbRun("DELETE FROM shenlun_phrases WHERE id=?", [id]);
+  }
 
   async persist(): Promise<void> {
     await persistDb();

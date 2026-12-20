@@ -46,6 +46,14 @@ export function hasConfig(): boolean {
   return !!(c.cookie && c.apiKey);
 }
 
+export function hasCookie(): boolean {
+  return !!loadConfig().cookie;
+}
+
+export function hasApiKey(): boolean {
+  return !!loadConfig().apiKey;
+}
+
 // 粉笔通用请求参数（对应原 config.yaml 的 fenbi 段）
 export function fenbiParams(extra: Record<string, string> = {}, routecs?: string): Record<string, string> {
   const cfg = loadConfig();

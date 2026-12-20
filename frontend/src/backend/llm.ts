@@ -183,7 +183,8 @@ export async function chatWithContext(
   dbContext: string,
   conversationHistory: any[] = [],
 ): Promise<string> {
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const systemPrompt = `你是一位专业的公考备考顾问。今天是 ${today}。\n\n拥有以下考生的学习数据：\n${dbContext}\n\n请基于以上数据回答考生的问题。你的建议应该：\n1. 数据驱动：引用具体数字和趋势\n2. 聚焦模块层面分析，禁止罗列具体知识点名称和错误类型标签\n3. 可操作：给出具体的学习建议和计划\n4. 鼓励性：保持积极正面的语气\n\n回复格式要求：使用 Markdown 格式组织内容，适当使用标题、列表、加粗等增强可读性。`;
 
   const messages = [{ role: "system", content: systemPrompt }];

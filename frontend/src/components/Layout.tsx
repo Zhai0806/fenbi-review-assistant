@@ -8,19 +8,22 @@ import {
   EditOutlined,
   SettingOutlined,
   HistoryOutlined,
+  VideoCameraOutlined,
   MenuOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useState, useEffect } from "react";
+import { startActivityTracker } from "../backend/activity";
 
 const navItems = [
   { key: "/", label: "仪表盘", icon: <DashboardOutlined /> },
   { key: "/exam/1", label: "模考复盘", icon: <FileTextOutlined /> },
   { key: "/insights", label: "知识洞察", icon: <BarChartOutlined /> },
   { key: "/chat", label: "AI 顾问", icon: <RobotOutlined /> },
+  { key: "/video-notes", label: "视频笔记", icon: <VideoCameraOutlined /> },
   { key: "/shenlun", label: "申论", icon: <EditOutlined /> },
-  { key: "/notes", label: "笔记链接", icon: <FormOutlined /> },
+  { key: "/notes", label: "笔记库", icon: <FormOutlined /> },
   { key: "/changelog", label: "更新日志", icon: <HistoryOutlined /> },
   { key: "/settings", label: "设置", icon: <SettingOutlined /> },
 ];
@@ -39,6 +42,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    // 全局统计停留时长（用于学习热力图）
+    const stop = startActivityTracker();
+    return stop;
+  }, []);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 860);

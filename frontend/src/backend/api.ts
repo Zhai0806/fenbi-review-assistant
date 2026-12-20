@@ -285,7 +285,6 @@ export async function dispatch(method: string, url: string, params?: Record<stri
     if (path === "/exams/history") {
       try { return await fetchExamHistory(); } catch (e: any) { throw new Error(e?.message || String(e)); }
     }
-    if (path === "/reports") return [];
     if (path === "/shenlun/exams") return db.listShenlunExams();
     if (path === "/shenlun/phrases") return db.listShenlunPhrases(params?.category ?? "全部");
     if (path === "/chat/conversations") return listConversations();
@@ -296,10 +295,14 @@ export async function dispatch(method: string, url: string, params?: Record<stri
     m = path.match(/^\/shenlun\/exams\/(\d+)$/);
     if (m) {
       const { questions, materials } = db.getShenlunExam(Number(m[1]));
+      const answers: Record<string, string> = {};
       for (const q of questions) {
         q._material_idxs = q.material_indexes ? safeJson(q.material_indexes) : [];
+        // 回填最近一次保存的作答
+        const saved = db.getShenlunAnswers(q.id);
+        if (saved.length) answers[String(q.id)] = saved[0].answer_text || "";
       }
-      return { questions, materials };
+      return { questions, materials, answers };
     }
     m = path.match(/^\/questions\/([^/]+)\/raw$/);
     if (m) return getQuestionRaw(db, decodeURIComponent(m[1]));
@@ -385,6 +388,12 @@ export async function dispatch(method: string, url: string, params?: Record<stri
     }
     m = path.match(/^\/links\/(\d+)$/);
     if (m) return deleteLink(Number(m[1]));
+    m = path.match(/^\/shenlun\/phrases\/(\d+)$/);
+    if (m) {
+      db.deleteShenlunPhrase(Number(m[1]));
+      await db.persist();
+      return { ok: true };
+    }
     m = path.match(/^\/chat\/conversations\/([^/]+)$/);
     if (m) return deleteConversation(decodeURIComponent(m[1]));
     return { error: "not found" };
