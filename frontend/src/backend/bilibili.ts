@@ -1,6 +1,41 @@
 // B站视频信息 / 字幕获取（纯手机、免费）：粘贴链接 → 自动取标题、简介、字幕（需 App 内登录B站）
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { md5 } from "js-md5";
 import { httpGetJson, httpGetText } from "./http";
+
+// WBI 签名（B站新版接口 x/player/wbi/v2 需要）：旧接口 x/player/v2 会返回空字幕甚至别的视频的字幕
+const MIXIN_TAB = [
+  46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+  27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13,
+  37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4,
+  22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52,
+];
+
+function getMixinKey(orig: string): string {
+  return MIXIN_TAB.map((i) => orig[i] || "").join("").slice(0, 32);
+}
+
+function signWbi(params: Record<string, string>, imgKey: string, subKey: string): Record<string, string> {
+  const p: Record<string, string> = { ...params, wts: String(Math.floor(Date.now() / 1000)) };
+  const query = Object.keys(p)
+    .sort()
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(p[k].replace(/[!'()*]/g, ""))}`)
+    .join("&");
+  return { ...p, w_rid: md5(query + getMixinKey(imgKey + subKey)) };
+}
+
+// B站 AI 字幕的 URL 路径以「aid+cid」开头（如 /ai_subtitle/prod/717875053406399928...json），
+// 用它校验字幕确实属于当前视频，防止接口抽风返回别的视频的字幕。
+function subtitleMatchesVideo(url: string, aid: number, cid: number): boolean {
+  if (!/ai_subtitle/i.test(url)) return true;
+  const base = (url.split("/").pop() || "").split("?")[0];
+  const m = base.match(/^\d{15,}/);
+  if (!m) return true;
+  const digits = m[0];
+  const a = String(aid);
+  const c = String(cid);
+  return digits.startsWith(a) && digits.slice(a.length).startsWith(c);
+}
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -176,15 +211,42 @@ export async function fetchBiliVideo(
   const headers: Record<string, string> = cookie ? { ...baseHeaders, Cookie: cookie } : { ...baseHeaders };
 
   // 字幕列表 + 章节看点（未登录时字幕列表为空，且 need_login_subtitle=true）
+  // 优先用 wbi 签名接口；旧接口 x/player/v2 实测会返回空或被风控塞入别的视频的字幕
   progress("正在检查字幕...");
-  const player = await httpGetJson("https://api.bilibili.com/x/player/v2", {
-    params: { bvid, cid: String(cid) },
-    headers,
-    timeoutMs: 20000,
-  });
-  const pd = player?.data || {};
-  const rawSubs: RawSub[] = Array.isArray(pd?.subtitle?.subtitles) ? pd.subtitle.subtitles : [];
-  const needLogin = rawSubs.length === 0 && (!!pd.need_login_subtitle || !cookie);
+  let pd: any = null;
+  try {
+    const nav = await httpGetJson("https://api.bilibili.com/x/web-interface/nav", {
+      headers: baseHeaders,
+      timeoutMs: 15000,
+    });
+    const wbiImg = nav?.data?.wbi_img;
+    if (wbiImg?.img_url && wbiImg?.sub_url) {
+      const imgKey = String(wbiImg.img_url).split("/").pop()!.split(".")[0];
+      const subKey = String(wbiImg.sub_url).split("/").pop()!.split(".")[0];
+      const signed = signWbi({ bvid, cid: String(cid) }, imgKey, subKey);
+      const wbiRes = await httpGetJson("https://api.bilibili.com/x/player/wbi/v2", {
+        params: signed,
+        headers,
+        timeoutMs: 20000,
+      });
+      if (wbiRes?.code === 0 && wbiRes.data) pd = wbiRes.data;
+    }
+  } catch {
+    pd = null;
+  }
+  if (!pd) {
+    const player = await httpGetJson("https://api.bilibili.com/x/player/v2", {
+      params: { bvid, cid: String(cid) },
+      headers,
+      timeoutMs: 20000,
+    });
+    pd = player?.data || {};
+  }
+  const allSubs: RawSub[] = (Array.isArray(pd?.subtitle?.subtitles) ? pd.subtitle.subtitles : []).filter(
+    (s: RawSub) => s && s.subtitle_url,
+  );
+  const rawSubs: RawSub[] = allSubs.filter((s) => subtitleMatchesVideo(s.subtitle_url, Number(vd.aid), cid));
+  const needLogin = allSubs.length === 0 && (!!pd.need_login_subtitle || !cookie);
 
   const subtitleOptions = rawSubs.map((s) => s.lan_doc || s.lan || "字幕");
   let subtitleLang = "";

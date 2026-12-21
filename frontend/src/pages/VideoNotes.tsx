@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Input, Button, message, Tag, Spin, Card, Select, Alert } from "antd";
+import { Input, Button, message, Tag, Spin, Card, Select, Alert, Modal } from "antd";
 import { UploadOutlined, ThunderboltOutlined, SaveOutlined, DeleteOutlined, LinkOutlined, LoginOutlined, ClearOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
@@ -53,6 +53,7 @@ export default function VideoNotes() {
   const [biliLoggingIn, setBiliLoggingIn] = useState(false);
   const [manualCookie, setManualCookie] = useState("");
   const [showManualCookie, setShowManualCookie] = useState(false);
+  const [lastFallback, setLastFallback] = useState("");
 
   const doFetchBili = async (pageIndex = 0) => {
     if (biliFetching) return;
@@ -68,10 +69,34 @@ export default function VideoNotes() {
       if (res.title) setTitle((prev) => res.title || prev);
       setUrl(res.url);
       if (res.hasSubtitle) {
-        setTranscript((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.subtitleText : res.subtitleText));
+        const applyReplace = () => {
+          setTranscript(res.subtitleText);
+          setSaved(false);
+        };
+        const applyAppend = () => {
+          setTranscript((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.subtitleText : res.subtitleText));
+          setSaved(false);
+        };
+        if (transcript.trim()) {
+          Modal.confirm({
+            title: "文字稿已有内容",
+            content: `是否用新获取的字幕（${res.subtitleText.length} 字）替换当前文字稿？点「追加」则保留原内容并把新字幕接在后面。`,
+            okText: "替换",
+            cancelText: "追加",
+            onOk: applyReplace,
+            onCancel: applyAppend,
+          });
+        } else {
+          applyReplace();
+        }
         message.success(`已获取字幕：${res.subtitleLang}，共 ${res.subtitleText.length} 字`);
       } else {
-        setHandout((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.fallbackText : res.fallbackText));
+        setHandout((prev) => {
+          let base = prev.trim();
+          if (lastFallback && base.includes(lastFallback)) base = base.replace(lastFallback, "").trim();
+          return base ? base + "\n\n" + res.fallbackText : res.fallbackText;
+        });
+        setLastFallback(res.fallbackText);
         if (res.needLogin) {
           message.warning(biliCookie ? "B站登录可能已过期，未取到字幕；已用简介/章节/热评作为补充材料" : "未登录B站，未取到字幕；已用简介/章节/热评作为补充材料");
         } else {
@@ -184,6 +209,7 @@ export default function VideoNotes() {
   const clearAll = () => {
     setTitle(""); setUrl(""); setTranscript(""); setHandout(""); setResult(""); setSaved(false);
     setBiliInfo(null);
+    setLastFallback("");
   };
 
   return (

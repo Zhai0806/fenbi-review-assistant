@@ -13,13 +13,28 @@ export interface ChangelogVersion {
   groups: ChangelogGroup[];
 }
 
-export const APP_VERSION = "1.7.0";
+export const APP_VERSION = "1.7.1";
 
 export const VERSIONS: ChangelogVersion[] = [
   {
-    version: "v1.7.0",
+    version: "v1.7.1",
     date: "2026-12-21",
     badge: "当前版本",
+    groups: [
+      {
+        title: "修复：B站取到的字幕不是当前视频的",
+        items: [
+          "B站旧版字幕接口（player/v2）在登录后会出现风控异常：返回空字幕，甚至塞入别的视频的字幕",
+          "改用带 WBI 签名的官方新版接口 player/wbi/v2 获取字幕与章节，拿到正确字幕",
+          "新增字幕归属校验：AI 字幕地址必须包含当前视频的 aid+cid，不一致直接丢弃，宁可提示无字幕也不填错内容",
+        ],
+      },
+    ],
+  },
+  {
+    version: "v1.7.0",
+    date: "2026-12-21",
+    badge: "已发布",
     groups: [
       {
         title: "新增：B站链接自动取字幕（纯手机、免费）",
