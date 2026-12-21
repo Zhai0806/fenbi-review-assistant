@@ -73,7 +73,7 @@ export default function Shenlun() {
 
   const evaluate = async (q: any) => {
     if (!hasApiKey()) {
-      message.warning("请先到「设置」填写 DeepSeek API Key，才能使用 AI 批改");
+      message.warning("请先到「设置」填写 AI API Key，才能使用 AI 批改");
       nav("/settings");
       return;
     }

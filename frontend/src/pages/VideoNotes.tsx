@@ -362,7 +362,7 @@ export default function VideoNotes() {
       return;
     }
     if (!hasApiKey) {
-      message.warning("请先到设置里填写 DeepSeek API Key");
+      message.warning("请先到设置里填写 AI API Key");
       nav("/settings");
       return;
     }

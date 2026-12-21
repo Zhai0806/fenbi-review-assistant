@@ -1,4 +1,4 @@
-// LLM 调用封装 —— 移植自 utils/llm.py（DeepSeek，OpenAI 兼容接口）
+// LLM 调用封装 —— 兼容任意 OpenAI 风格 /chat/completions 接口（默认 DeepSeek）
 
 import { httpPostJson } from "./http";
 import { loadConfig } from "./config";
@@ -9,7 +9,7 @@ export interface ChatOpts {
   json?: boolean;
 }
 
-// 通用：调用 DeepSeek chat.completions，返回 content 字符串
+// 通用：调用 chat.completions（OpenAI 兼容接口），返回 content 字符串
 export async function llmGenerate(system: string, user: string, opts: ChatOpts = {}): Promise<string> {
   const res = await llmGenerateMeta(system, user, opts);
   return res.content;
@@ -24,7 +24,7 @@ export interface ChatMetaResult {
 // 同 llmGenerate，但同时返回 finish_reason，便于调用方识别「输出被截断」
 export async function llmGenerateMeta(system: string, user: string, opts: ChatOpts = {}): Promise<ChatMetaResult> {
   const cfg = loadConfig();
-  if (!cfg.apiKey) throw new Error("DeepSeek API Key 未配置，请在设置页填写");
+  if (!cfg.apiKey) throw new Error("AI API Key 未配置，请在设置页填写");
   const base = (cfg.baseUrl || "https://api.deepseek.com").replace(/\/+$/, "");
   const body: Record<string, any> = {
     model: cfg.model || "deepseek-chat",
@@ -207,7 +207,7 @@ export async function chatWithContext(
   messages.push({ role: "user", content: userQuery });
 
   const cfg = loadConfig();
-  if (!cfg.apiKey) return "抱歉，AI 服务未配置。请在设置页填写 DeepSeek API Key。";
+  if (!cfg.apiKey) return "抱歉，AI 服务未配置。请在设置页填写 API Key。";
   const base = (cfg.baseUrl || "https://api.deepseek.com").replace(/\/+$/, "");
   try {
     const res = await httpPostJson(

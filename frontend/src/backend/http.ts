@@ -21,6 +21,16 @@ function buildQuery(params?: Record<string, string>): string {
   return s ? "?" + s : "";
 }
 
+// 电脑桌面版（Electron）通过 preload 暴露的 IPC 桥发起请求，绕开浏览器 CORS
+function desktopBridge(): ((req: any) => Promise<{ status: number; text: string }>) | null {
+  try {
+    const b = (window as any).fenbiDesktop;
+    return b && typeof b.httpRequest === "function" ? b.httpRequest.bind(b) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface HttpOpts {
   params?: Record<string, string>;
   headers?: Record<string, string>;
@@ -60,6 +70,24 @@ export async function httpRequest(
 ): Promise<any> {
   const responseType = opts.responseType || "json";
   const timeout = opts.timeoutMs || 30000;
+
+  const desktop = desktopBridge();
+  if (desktop) {
+    try {
+      const res = await desktop({
+        url,
+        method,
+        params: opts.params || {},
+        headers: opts.headers || {},
+        data: opts.data,
+        timeoutMs: timeout,
+      });
+      if (!res || res.status < 200 || res.status >= 300) return null;
+      return responseType === "text" ? normalizeText(res.text) : normalizeJson(res.text);
+    } catch {
+      return null;
+    }
+  }
 
   if (isNative()) {
     try {

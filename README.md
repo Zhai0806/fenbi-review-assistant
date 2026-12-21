@@ -79,17 +79,18 @@ llm:
   api_key: "你的DeepSeek API Key"
 ```
 
-### 启动
+### 启动（电脑版 / Windows 桌面软件）
+
+根目录双击 `start.bat`，或：
 
 ```bash
-# 后端
-uvicorn backend.main:app --port 8000 --reload
-
-# 前端
-cd frontend && npm run dev
+cd frontend && npm install && npm run build
+cd ../desktop && npm install && npm start
 ```
 
-打开 `http://localhost:5173`
+打包 Windows 安装包 / 便携版：`cd desktop && npm run dist`（产物在 `pc-dist/`）。
+
+> 说明：现在的电脑版与安卓版共用同一套 React 前端 + 本地 TS 后端（数据存本机，不再依赖 FastAPI 后端）；桌面壳为 Electron，并通过主进程代理网络请求以避开浏览器 CORS。旧版 `uvicorn backend.main:app` 仅作历史保留。
 
 ## 📊 考试类型
 

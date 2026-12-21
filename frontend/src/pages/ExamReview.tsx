@@ -60,7 +60,7 @@ export default function ExamReview() {
 
   const runDiagnose = async () => {
     if (!hasApiKey()) {
-      message.warning("请先到「设置」填写 DeepSeek API Key，才能使用 AI 诊断");
+      message.warning("请先到「设置」填写 AI API Key，才能使用 AI 诊断");
       nav("/settings");
       return;
     }

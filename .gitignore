@@ -50,3 +50,7 @@ data/knowledge_profile.md
 data/my_conversation.txt
 data/note_images/
 data/报告.md
+
+# 电脑桌面版
+desktop/node_modules/
+pc-dist/

@@ -1,5 +1,5 @@
 // 设置备份 / 恢复（本地「账号」机制，不依赖服务器）：
-// 用「账号 + 备份密码」派生 AES-GCM 密钥，把粉笔 Cookie、DeepSeek API Key、B站登录等设置
+// 用「账号 + 备份密码」派生 AES-GCM 密钥，把粉笔 Cookie、AI API Key、B站登录等设置
 // 加密成一个备份码；重装/换机后在设置页粘贴备份码即可恢复，明文不会离开设备。
 import { loadConfig, saveConfig } from "./config";
 import { loadBiliCookie, saveBiliCookie, clearBiliCookie } from "./bilibili";

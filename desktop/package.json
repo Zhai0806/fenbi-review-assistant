@@ -1,0 +1,56 @@
+{
+  "name": "fenbi-review-desktop",
+  "private": true,
+  "version": "1.9.0",
+  "description": "粉笔复盘助手 电脑版（Electron 桌面端）",
+  "author": "fenbi-review-assistant",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^37.4.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.fenbi.review.desktop",
+    "productName": "粉笔复盘助手",
+    "copyright": "粉笔复盘助手",
+    "directories": {
+      "output": "../pc-dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "icon.ico",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "web"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "粉笔复盘助手",
+      "artifactName": "粉笔复盘助手-电脑版-安装包-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "粉笔复盘助手-电脑版-${version}.${ext}"
+    }
+  }
+}

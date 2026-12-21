@@ -1,4 +1,4 @@
-// 应用配置：粉笔 Cookie + DeepSeek API Key，存 localStorage（App 内设置页填写）
+// 应用配置：粉笔 Cookie + AI API Key/模型，存 localStorage（设置页填写）
 
 export interface AppConfig {
   cookie: string;
