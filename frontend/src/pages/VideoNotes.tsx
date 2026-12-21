@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Input, Button, message, Tag, Spin, Card, Select, Alert, Modal } from "antd";
-import { UploadOutlined, ThunderboltOutlined, SaveOutlined, DeleteOutlined, LinkOutlined, LoginOutlined, ClearOutlined } from "@ant-design/icons";
+import { UploadOutlined, ThunderboltOutlined, SaveOutlined, DeleteOutlined, LinkOutlined, LoginOutlined, ClearOutlined, AudioOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { marked } from "marked";
@@ -10,12 +10,20 @@ import { extractTextFromFile } from "../backend/fileText";
 import { analyzeVideoNotes } from "../backend/video";
 import {
   fetchBiliVideo,
+  fetchBiliAudioUrl,
   openBiliLogin,
   loadBiliCookie,
   saveBiliCookie,
   clearBiliCookie,
   type BiliFetchResult,
 } from "../backend/bilibili";
+import {
+  isLocalAsrAvailable,
+  isAsrModelReady,
+  ensureAsrModel,
+  transcribeAudioUrl,
+  addAsrProgressListener,
+} from "../backend/localAsr";
 
 const ACCEPT = ".txt,.md,.srt,.vtt,.docx,.pdf";
 
@@ -54,6 +62,64 @@ export default function VideoNotes() {
   const [manualCookie, setManualCookie] = useState("");
   const [showManualCookie, setShowManualCookie] = useState(false);
   const [lastFallback, setLastFallback] = useState("");
+  const [asrBusy, setAsrBusy] = useState(false);
+  const [asrPercent, setAsrPercent] = useState(0);
+  const [asrMsg, setAsrMsg] = useState("");
+
+  // 把新文字稿放进「字幕 / 文字稿」：已有内容时让用户选替换还是追加
+  const applyTranscriptText = (text: string, label: string) => {
+    const applyReplace = () => {
+      setTranscript(text);
+      setSaved(false);
+    };
+    const applyAppend = () => {
+      setTranscript((prev) => (prev.trim() ? prev.trim() + "\n\n" + text : text));
+      setSaved(false);
+    };
+    if (transcript.trim()) {
+      Modal.confirm({
+        title: "文字稿已有内容",
+        content: `是否用新获取的${label}（${text.length} 字）替换当前文字稿？点「追加」则保留原内容并把新内容接在后面。`,
+        okText: "替换",
+        cancelText: "追加",
+        onOk: applyReplace,
+        onCancel: applyAppend,
+      });
+    } else {
+      applyReplace();
+    }
+  };
+
+  // 没有字幕时的本地离线语音识别：下载音频 → 手机本地识别
+  const doLocalAsr = async () => {
+    if (!biliInfo || asrBusy) return;
+    setAsrBusy(true);
+    setAsrPercent(0);
+    setAsrMsg("准备中...");
+    let listener: any = null;
+    try {
+      listener = await addAsrProgressListener((p) => {
+        setAsrPercent(p.percent || 0);
+        setAsrMsg(p.message || "");
+      });
+      if (!(await isAsrModelReady())) {
+        setAsrMsg("首次使用需下载中文语音模型（约 44MB）...");
+        await ensureAsrModel();
+      }
+      const audioUrl = await fetchBiliAudioUrl(biliInfo.bvid, biliInfo.cid);
+      const res = await transcribeAudioUrl(audioUrl, `https://www.bilibili.com/video/${biliInfo.bvid}`);
+      applyTranscriptText(res.text, "本地语音识别文字稿");
+      message.success(`本地语音识别完成：${res.text.length} 字，已填入文字稿（无标点，可在下方补充标点或直接分析）`);
+    } catch (e: any) {
+      message.error(e?.message || "本地语音识别失败");
+    }
+    try {
+      await listener?.remove?.();
+    } catch { /* ignore */ }
+    setAsrBusy(false);
+    setAsrPercent(0);
+    setAsrMsg("");
+  };
 
   const doFetchBili = async (pageIndex = 0) => {
     if (biliFetching) return;
@@ -69,26 +135,7 @@ export default function VideoNotes() {
       if (res.title) setTitle((prev) => res.title || prev);
       setUrl(res.url);
       if (res.hasSubtitle) {
-        const applyReplace = () => {
-          setTranscript(res.subtitleText);
-          setSaved(false);
-        };
-        const applyAppend = () => {
-          setTranscript((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.subtitleText : res.subtitleText));
-          setSaved(false);
-        };
-        if (transcript.trim()) {
-          Modal.confirm({
-            title: "文字稿已有内容",
-            content: `是否用新获取的字幕（${res.subtitleText.length} 字）替换当前文字稿？点「追加」则保留原内容并把新字幕接在后面。`,
-            okText: "替换",
-            cancelText: "追加",
-            onOk: applyReplace,
-            onCancel: applyAppend,
-          });
-        } else {
-          applyReplace();
-        }
+        applyTranscriptText(res.subtitleText, "字幕");
         message.success(`已获取字幕：${res.subtitleLang}，共 ${res.subtitleText.length} 字`);
       } else {
         setHandout((prev) => {
@@ -241,7 +288,7 @@ export default function VideoNotes() {
             onPressEnter={() => doFetchBili(0)}
             allowClear
           />
-          <Button type="primary" icon={<LinkOutlined />} onClick={() => doFetchBili(0)} loading={biliFetching} disabled={biliFetching}>
+          <Button type="primary" icon={<LinkOutlined />} onClick={() => doFetchBili(0)} loading={biliFetching} disabled={biliFetching || asrBusy}>
             {biliFetching ? "获取中..." : "获取字幕"}
           </Button>
         </div>
@@ -313,11 +360,41 @@ export default function VideoNotes() {
                 showIcon
                 message={biliInfo.needLogin ? "这个视频的字幕需要登录B站才能获取" : "这个视频没有可获取的字幕"}
                 description={
-                  biliInfo.needLogin
-                    ? (biliCookie
-                      ? "登录可能已过期：点「重新登录B站」后再点「获取字幕」。暂时也可以先用已填入的简介 / 章节 / 热评出结果。"
-                      : "点「登录B站（取字幕）」在 App 内登录后，再点「获取字幕」。暂时也可以先用已填入的简介 / 章节 / 热评出结果。")
-                    : "UP主没有上传CC字幕，B站也还没生成AI字幕。已把简介 / 章节 / 热评填入下方「补充要点」，回看时把板书关键词也补进去效果更好。"
+                  <div>
+                    <div>
+                      {biliInfo.needLogin
+                        ? (biliCookie
+                          ? "登录可能已过期：点「重新登录B站」后再点「获取字幕」。也可以直接用下方本地语音识别，不用登录。"
+                          : "点「登录B站（取字幕）」在 App 内登录后再点「获取字幕」。也可以直接用下方本地语音识别，不用登录。")
+                        : "UP主没有上传CC字幕，B站也还没生成AI字幕。已把简介 / 章节 / 热评填入下方「补充要点」；想要完整讲解，用下方本地语音识别。"}
+                    </div>
+                    {isLocalAsrAvailable() ? (
+                      <div style={{ marginTop: 8 }}>
+                        <Button
+                          size="small"
+                          type="primary"
+                          ghost
+                          icon={<AudioOutlined />}
+                          loading={asrBusy}
+                          disabled={asrBusy || biliFetching}
+                          onClick={doLocalAsr}
+                          style={{ whiteSpace: "normal", height: "auto", padding: "4px 10px", textAlign: "left" }}
+                        >
+                          {asrBusy ? "本地语音识别中..." : "用本地语音识别生成文字稿（免费离线）"}
+                        </Button>
+                        {asrBusy && (
+                          <div className="hint" style={{ marginTop: 6 }}>
+                            {asrPercent > 0 ? `${asrPercent}% · ` : ""}{asrMsg || "处理中..."}
+                          </div>
+                        )}
+                        <div className="hint" style={{ marginTop: 4 }}>
+                          首次使用会下载约 44MB 中文语音模型（仅一次）；音频解码与识别都在本机完成，不上传音频。长视频需要几分钟，请保持 App 在前台。识别结果无标点，可直接分析。
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="hint" style={{ marginTop: 6 }}>手机 App 内还支持「本地语音识别」：没有字幕的视频也能用音频转出文字稿。</div>
+                    )}
+                  </div>
                 }
               />
             )}
@@ -402,10 +479,10 @@ export default function VideoNotes() {
       </Card>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-        <Button type="primary" icon={<ThunderboltOutlined />} onClick={doAnalyze} loading={analyzing} disabled={analyzing || readingFile !== "" || biliFetching}>
+        <Button type="primary" icon={<ThunderboltOutlined />} onClick={doAnalyze} loading={analyzing} disabled={analyzing || readingFile !== "" || biliFetching || asrBusy}>
           {analyzing ? "AI 正在分析..." : "开始 AI 分析"}
         </Button>
-        <Button icon={<DeleteOutlined />} onClick={clearAll} disabled={analyzing || biliFetching}>清空</Button>
+        <Button icon={<DeleteOutlined />} onClick={clearAll} disabled={analyzing || biliFetching || asrBusy}>清空</Button>
       </div>
 
       {analyzing && (

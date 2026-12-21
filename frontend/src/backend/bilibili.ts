@@ -102,6 +102,7 @@ export interface BiliFetchResult {
   owner: string;
   duration: number;
   desc: string;
+  cid: number;
   pages: BiliPage[];
   pageIndex: number;
   hasSubtitle: boolean;
@@ -162,6 +163,31 @@ async function fetchSubtitleText(url: string, headers: Record<string, string>): 
     lines.push(`[${fmtTime(Number(item?.from || 0))}] ${content}`);
   }
   return lines.join("\n");
+}
+
+// 取音频流地址（本地语音识别用）：优先最低码率音频（约 64kbps，体积最小且足够识别），匿名也能取到
+export async function fetchBiliAudioUrl(bvid: string, cid: number): Promise<string> {
+  const cookie = loadBiliCookie();
+  const headers: Record<string, string> = {
+    "User-Agent": UA,
+    Referer: `https://www.bilibili.com/video/${bvid}`,
+    Origin: "https://www.bilibili.com",
+    ...(cookie ? { Cookie: cookie } : {}),
+  };
+  const res = await httpGetJson("https://api.bilibili.com/x/player/playurl", {
+    params: { bvid, cid: String(cid), fnval: "16", qn: "16", fourk: "1" },
+    headers,
+    timeoutMs: 20000,
+  });
+  if (!res || res.code !== 0) {
+    throw new Error(res?.message ? `获取音频地址失败：${res.message}` : "获取音频地址失败（网络异常）");
+  }
+  const audios: any[] = Array.isArray(res?.data?.dash?.audio) ? res.data.dash.audio : [];
+  if (!audios.length) throw new Error("没有拿到音频流（可能是付费 / 大会员专享视频）");
+  audios.sort((a, b) => Number(a?.bandwidth || 0) - Number(b?.bandwidth || 0));
+  const url = String(audios[0]?.baseUrl || audios[0]?.base_url || "");
+  if (!url) throw new Error("音频流地址为空");
+  return url;
 }
 
 export async function fetchBiliVideo(
@@ -325,6 +351,7 @@ export async function fetchBiliVideo(
     owner,
     duration,
     desc,
+    cid,
     pages,
     pageIndex,
     hasSubtitle,

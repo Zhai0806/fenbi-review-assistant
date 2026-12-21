@@ -13,13 +13,30 @@ export interface ChangelogVersion {
   groups: ChangelogGroup[];
 }
 
-export const APP_VERSION = "1.7.1";
+export const APP_VERSION = "1.8.0";
 
 export const VERSIONS: ChangelogVersion[] = [
   {
-    version: "v1.7.1",
+    version: "v1.8.0",
     date: "2026-12-21",
     badge: "当前版本",
+    groups: [
+      {
+        title: "新增：没有字幕的视频，用本地离线语音识别生成文字稿",
+        items: [
+          "B站视频没有字幕（UP主没传CC字幕、B站未生成AI字幕）时，新增「本地语音识别」按钮：下载视频音频流 → 手机本地解码 → 离线识别成带 [mm:ss] 时间戳的文字稿",
+          "全程免费、不需要登录B站、不需要任何付费语音接口：音频解码与识别都在手机本机完成，不上传音频",
+          "首次使用自动下载约 44MB 中文语音小模型（Vosk），之后离线可用；长视频按进度显示识别百分比",
+          "识别结果无标点，会填入「字幕 / 文字稿」；文字稿已有内容时同样可选「替换 / 追加」",
+          "语音识别只取视频音频，不下载视频画面；纯板书无讲解的视频仍建议把板书关键词补进「配套讲义 / 补充要点」",
+        ],
+      },
+    ],
+  },
+  {
+    version: "v1.7.1",
+    date: "2026-12-21",
+    badge: "已发布",
     groups: [
       {
         title: "修复：B站取到的字幕不是当前视频的",
