@@ -18,11 +18,26 @@ export default function Changelog() {
         </div>
       </div>
 
+      <div
+        style={{
+          marginBottom: 14,
+          padding: "10px 14px",
+          borderRadius: 10,
+          background: "#fff7e6",
+          border: "1px solid #ffd591",
+          color: "#ad6800",
+          fontSize: 13,
+          lineHeight: 1.8,
+        }}
+      >
+        正式版尚未发布：以下 v1.3.x ~ v1.9.0 全部为<strong>测试版</strong>，仅用于迭代验证，后续版本会攒够改动并确认后再发布。
+      </div>
+
       {VERSIONS.map((v) => (
         <div key={v.version} className="ant-card" style={{ padding: "18px 20px", marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
             <h3 style={{ margin: 0, fontSize: 17 }}>{v.version}</h3>
-            <Tag color={v.badge === "当前版本" ? "blue" : "default"}>{v.badge}</Tag>
+            <Tag color={v.stage === "test" ? "orange" : "blue"}>{v.badge}</Tag>
             <span style={{ color: "var(--muted)", fontSize: 12 }}>{v.date}</span>
           </div>
           {v.groups.map((g) => (

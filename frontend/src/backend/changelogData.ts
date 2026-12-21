@@ -1,15 +1,20 @@
 // 版本号与更新日志（「更新日志」页面与「升级后首次打开更新小窗」共用）
-// 发新版本时：把 APP_VERSION 与 build.gradle 的 versionName 一起改掉，并在 VERSIONS 顶部追加一条
+// 发布状态约定（2026-12-21 起）：v1.3.x ~ v1.9.0 全部为「测试版」，正式版尚未发布。
+// 以后新版本必须等用户明确确认后才发版；首个正式版把 stage 设为 "official"、badge 标「正式版」。
 
 export interface ChangelogGroup {
   title: string;
   items: string[];
 }
 
+export type ReleaseStage = "test" | "official";
+
 export interface ChangelogVersion {
   version: string;
   date: string;
   badge: string;
+  /** test = 测试版（未正式发布），official = 正式版 */
+  stage: ReleaseStage;
   groups: ChangelogGroup[];
 }
 
@@ -19,7 +24,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.9.0",
     date: "2026-12-21",
-    badge: "当前版本",
+    badge: "当前版本 · 测试版",
+    stage: "test",
     groups: [
       {
         title: "优化：视频笔记 AI 输出改为固定范式，不再越写越长被截断",
@@ -50,7 +56,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.8.0",
     date: "2026-12-21",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "新增：没有字幕的视频，用本地离线语音识别生成文字稿",
@@ -67,7 +74,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.7.1",
     date: "2026-12-21",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "修复：B站取到的字幕不是当前视频的",
@@ -82,7 +90,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.7.0",
     date: "2026-12-21",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "新增：B站链接自动取字幕（纯手机、免费）",
@@ -99,7 +108,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.6.0",
     date: "2026-12-20",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "新增：升级后首次打开弹出更新小窗",
@@ -114,7 +124,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.5.0",
     date: "2026-12-20",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "新增：视频笔记（阶段 1）",
@@ -152,7 +163,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.4.0",
     date: "2026-12-20",
-    badge: "已发布",
+    badge: "测试版",
+    stage: "test",
     groups: [
       {
         title: "全新界面",
@@ -192,7 +204,8 @@ export const VERSIONS: ChangelogVersion[] = [
   {
     version: "v1.3.x",
     date: "2026-12-20",
-    badge: "已归档",
+    badge: "测试版 · 早期归档",
+    stage: "test",
     groups: [
       {
         title: "早期版本",
