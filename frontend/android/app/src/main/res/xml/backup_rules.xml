@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- 设置、B站登录、笔记库与 WebView 本地存储（升级/换机恢复用） -->
+    <include domain="file" path="knowledge_base.db" />
+    <include domain="file" path="." />
+    <exclude domain="file" path="asr" />
+    <exclude domain="file" path="asr_jobs" />
+    <include domain="sharedpref" path="." />
+    <include domain="database" path="." />
+    <include domain="root" path="app_webview" />
+</full-backup-content>

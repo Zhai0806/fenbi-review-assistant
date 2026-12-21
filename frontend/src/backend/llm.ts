@@ -11,6 +11,18 @@ export interface ChatOpts {
 
 // 通用：调用 DeepSeek chat.completions，返回 content 字符串
 export async function llmGenerate(system: string, user: string, opts: ChatOpts = {}): Promise<string> {
+  const res = await llmGenerateMeta(system, user, opts);
+  return res.content;
+}
+
+export interface ChatMetaResult {
+  content: string;
+  // stop = 正常结束；length = 触达 max_tokens 被截断
+  finishReason: string;
+}
+
+// 同 llmGenerate，但同时返回 finish_reason，便于调用方识别「输出被截断」
+export async function llmGenerateMeta(system: string, user: string, opts: ChatOpts = {}): Promise<ChatMetaResult> {
   const cfg = loadConfig();
   if (!cfg.apiKey) throw new Error("DeepSeek API Key 未配置，请在设置页填写");
   const base = (cfg.baseUrl || "https://api.deepseek.com").replace(/\/+$/, "");
@@ -34,7 +46,10 @@ export async function llmGenerate(system: string, user: string, opts: ChatOpts =
   if (!res || !res.choices || !res.choices.length) {
     throw new Error("LLM 返回异常");
   }
-  return res.choices[0].message?.content || "";
+  return {
+    content: res.choices[0].message?.content || "",
+    finishReason: String(res.choices[0].finish_reason || ""),
+  };
 }
 
 // 解析 JSON（LLM 返回可能带 ```json 包裹）
