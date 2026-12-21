@@ -13,13 +13,30 @@ export interface ChangelogVersion {
   groups: ChangelogGroup[];
 }
 
-export const APP_VERSION = "1.6.0";
+export const APP_VERSION = "1.7.0";
 
 export const VERSIONS: ChangelogVersion[] = [
   {
+    version: "v1.7.0",
+    date: "2026-12-21",
+    badge: "当前版本",
+    groups: [
+      {
+        title: "新增：B站链接自动取字幕（纯手机、免费）",
+        items: [
+          "视频笔记新增「B站链接自动取字幕」：粘贴B站链接、分享文案或 BV 号，自动获取标题、UP主、时长与字幕并填入文字稿",
+          "支持多分P视频选择分P；字幕（CC字幕 / AI字幕）自动转为 [mm:ss] 时间戳格式，便于定位回看",
+          "App 内新增B站网页登录，自动读取登录状态（SESSDATA 仅保存在本机），无需电脑、无需额外付费接口",
+          "未登录或视频没有字幕时自动兜底：把视频简介、章节看点、热门评论（可能含课代表总结）填入补充要点，并给出提示",
+          "新增「配套讲义 / 补充要点」用法说明：纯画面无字幕的视频可把板书、图表关键词补进去再分析",
+        ],
+      },
+    ],
+  },
+  {
     version: "v1.6.0",
     date: "2026-12-20",
-    badge: "当前版本",
+    badge: "已发布",
     groups: [
       {
         title: "新增：升级后首次打开弹出更新小窗",

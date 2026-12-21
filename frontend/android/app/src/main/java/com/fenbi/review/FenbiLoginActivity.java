@@ -16,16 +16,20 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * App 内嵌粉笔网页登录页：用户登录后点「读取 Cookie」，通过 CookieManager 读取并返回给 JS。
+ * App 内嵌网页登录页：用户登录后点「读取 Cookie」，通过 CookieManager 读取并返回给 JS。
+ * target=fenbi 登录粉笔网；target=bilibili 登录B站（取字幕用，只需 SESSDATA）。
  * 这样手机上就不用再开电脑去浏览器里复制 Cookie。
  */
 public class FenbiLoginActivity extends Activity {
     private WebView webView;
+    private boolean isBili = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        String target = getIntent() != null ? getIntent().getStringExtra("target") : null;
+        isBili = "bilibili".equals(target);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -38,7 +42,7 @@ public class FenbiLoginActivity extends Activity {
         top.setBackgroundColor(Color.WHITE);
 
         TextView title = new TextView(this);
-        title.setText("登录粉笔网后点右侧按钮");
+        title.setText(isBili ? "登录B站后点右侧按钮" : "登录粉笔网后点右侧按钮");
         title.setTextSize(14);
         title.setTextColor(Color.parseColor("#1e293b"));
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -88,8 +92,12 @@ public class FenbiLoginActivity extends Activity {
                 return false;
             }
         });
-        // spa.fenbi.com 会 301 到 http://www.fenbi.com/，直接加载 https 首页
-        webView.loadUrl("https://www.fenbi.com/");
+        if (isBili) {
+            webView.loadUrl("https://www.bilibili.com/");
+        } else {
+            // spa.fenbi.com 会 301 到 http://www.fenbi.com/，直接加载 https 首页
+            webView.loadUrl("https://www.fenbi.com/");
+        }
     }
 
     private int dp(int v) {
@@ -99,19 +107,27 @@ public class FenbiLoginActivity extends Activity {
     // 登录态 Cookie 判断放宽：粉笔不同端可能只有 userid/persistent，不一定带 sid
     private boolean hasLoginCookie(String c) {
         if (c == null || c.isEmpty()) return false;
+        if (isBili) return c.contains("SESSDATA=");
         return c.contains("sid=") || c.contains("userid=") || c.contains("persistent=") || c.contains("UID=");
     }
 
     private void finishWithCookie() {
         CookieManager cm = CookieManager.getInstance();
-        String cookie = cm.getCookie("https://tiku.fenbi.com");
-        if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://www.fenbi.com");
-        if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://spa.fenbi.com");
-        if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://www.fenbi.com/");
+        String cookie = null;
+        if (isBili) {
+            cookie = cm.getCookie("https://www.bilibili.com");
+            if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://api.bilibili.com");
+            if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://passport.bilibili.com");
+        } else {
+            cookie = cm.getCookie("https://tiku.fenbi.com");
+            if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://www.fenbi.com");
+            if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://spa.fenbi.com");
+            if (!hasLoginCookie(cookie)) cookie = cm.getCookie("https://www.fenbi.com/");
+        }
         Intent data = new Intent();
         if (!hasLoginCookie(cookie)) {
             data.putExtra("cookie", "");
-            data.putExtra("error", "还没有检测到登录 Cookie，请先完成粉笔登录");
+            data.putExtra("error", isBili ? "还没有检测到B站登录（SESSDATA），请先完成B站登录" : "还没有检测到登录 Cookie，请先完成粉笔登录");
         } else {
             data.putExtra("cookie", cookie);
         }

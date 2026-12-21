@@ -1,14 +1,32 @@
 import { useRef, useState } from "react";
-import { Input, Button, message, Tag, Spin, Card } from "antd";
-import { UploadOutlined, ThunderboltOutlined, SaveOutlined, DeleteOutlined } from "@ant-design/icons";
+import { Input, Button, message, Tag, Spin, Card, Select, Alert } from "antd";
+import { UploadOutlined, ThunderboltOutlined, SaveOutlined, DeleteOutlined, LinkOutlined, LoginOutlined, ClearOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import { marked } from "marked";
 import api from "../api/client";
 import { loadConfig } from "../backend/config";
 import { extractTextFromFile } from "../backend/fileText";
 import { analyzeVideoNotes } from "../backend/video";
+import {
+  fetchBiliVideo,
+  openBiliLogin,
+  loadBiliCookie,
+  saveBiliCookie,
+  clearBiliCookie,
+  type BiliFetchResult,
+} from "../backend/bilibili";
 
 const ACCEPT = ".txt,.md,.srt,.vtt,.docx,.pdf";
+
+function fmtDur(sec: number): string {
+  const t = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  if (h > 0) return `${h}小时${m}分`;
+  return m > 0 ? `${m}分${s}秒` : `${s}秒`;
+}
 
 export default function VideoNotes() {
   const nav = useNavigate();
@@ -24,6 +42,80 @@ export default function VideoNotes() {
   const transcriptFileRef = useRef<HTMLInputElement>(null);
   const handoutFileRef = useRef<HTMLInputElement>(null);
   const hasApiKey = !!loadConfig().apiKey;
+  const isNative = Capacitor.isNativePlatform();
+
+  // 阶段 2：B站链接自动取字幕
+  const [biliInput, setBiliInput] = useState("");
+  const [biliCookie, setBiliCookie] = useState(loadBiliCookie());
+  const [biliInfo, setBiliInfo] = useState<BiliFetchResult | null>(null);
+  const [biliFetching, setBiliFetching] = useState(false);
+  const [biliProgress, setBiliProgress] = useState("");
+  const [biliLoggingIn, setBiliLoggingIn] = useState(false);
+  const [manualCookie, setManualCookie] = useState("");
+  const [showManualCookie, setShowManualCookie] = useState(false);
+
+  const doFetchBili = async (pageIndex = 0) => {
+    if (biliFetching) return;
+    if (!biliInput.trim()) {
+      message.warning("请先粘贴B站视频链接、分享文案或 BV 号");
+      return;
+    }
+    setBiliFetching(true);
+    setBiliProgress("");
+    try {
+      const res = await fetchBiliVideo(biliInput, { pageIndex, onProgress: setBiliProgress });
+      setBiliInfo(res);
+      if (res.title) setTitle((prev) => res.title || prev);
+      setUrl(res.url);
+      if (res.hasSubtitle) {
+        setTranscript((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.subtitleText : res.subtitleText));
+        message.success(`已获取字幕：${res.subtitleLang}，共 ${res.subtitleText.length} 字`);
+      } else {
+        setHandout((prev) => (prev.trim() ? prev.trim() + "\n\n" + res.fallbackText : res.fallbackText));
+        if (res.needLogin) {
+          message.warning(biliCookie ? "B站登录可能已过期，未取到字幕；已用简介/章节/热评作为补充材料" : "未登录B站，未取到字幕；已用简介/章节/热评作为补充材料");
+        } else {
+          message.warning("该视频没有可获取的字幕；已用简介/章节/热评作为补充材料");
+        }
+      }
+      setSaved(false);
+    } catch (e: any) {
+      message.error(e?.message || "获取失败，请检查链接或网络");
+    }
+    setBiliFetching(false);
+    setBiliProgress("");
+  };
+
+  const doBiliLogin = async () => {
+    if (biliLoggingIn) return;
+    setBiliLoggingIn(true);
+    try {
+      const ck = await openBiliLogin();
+      setBiliCookie(ck);
+      message.success("已读取B站登录状态，重新点「获取字幕」即可");
+    } catch (e: any) {
+      message.error(e?.message || "登录失败");
+    }
+    setBiliLoggingIn(false);
+  };
+
+  const doClearBiliCookie = () => {
+    clearBiliCookie();
+    setBiliCookie("");
+    message.success("已清除B站登录");
+  };
+
+  const saveManualCookie = () => {
+    const v = manualCookie.trim();
+    if (!v.includes("SESSDATA=")) {
+      message.warning("请粘贴包含 SESSDATA=... 的 Cookie 内容");
+      return;
+    }
+    saveBiliCookie(v);
+    setBiliCookie(v);
+    setManualCookie("");
+    message.success("已保存B站 Cookie");
+  };
 
   const readFile = async (file: File, target: "transcript" | "handout") => {
     setReadingFile(target);
@@ -91,6 +183,7 @@ export default function VideoNotes() {
 
   const clearAll = () => {
     setTitle(""); setUrl(""); setTranscript(""); setHandout(""); setResult(""); setSaved(false);
+    setBiliInfo(null);
   };
 
   return (
@@ -98,17 +191,126 @@ export default function VideoNotes() {
       <div className="page-head">
         <div>
           <h2>视频笔记</h2>
-          <p>阶段 1：粘贴字幕/文字稿 + 讲义 → AI 提炼考公博主的解题思路与方法卡片</p>
+          <p>阶段 2：B站链接自动取字幕（App 内免费）→ AI 提炼考公博主的解题思路与方法卡片</p>
         </div>
         {!hasApiKey && <Button onClick={() => nav("/settings")}>去设置 API Key</Button>}
       </div>
 
-      <Card title="1. 视频信息（可选）" style={{ marginBottom: 14 }}>
+      <Card
+        title={<span><LinkOutlined /> B站链接自动取字幕 <Tag color="blue">免费</Tag></span>}
+        style={{ marginBottom: 14 }}
+        extra={
+          biliCookie ? (
+            <Tag color="green" style={{ marginRight: 0 }}>B站已登录</Tag>
+          ) : (
+            <Tag color="default" style={{ marginRight: 0 }}>B站未登录</Tag>
+          )
+        }
+      >
+        <div className="fetch-row" style={{ flexWrap: "wrap" }}>
+          <Input
+            placeholder="粘贴B站视频链接、分享文案或 BV 号，如 https://www.bilibili.com/video/BVxxxx"
+            value={biliInput}
+            onChange={(e) => setBiliInput(e.target.value)}
+            onPressEnter={() => doFetchBili(0)}
+            allowClear
+          />
+          <Button type="primary" icon={<LinkOutlined />} onClick={() => doFetchBili(0)} loading={biliFetching} disabled={biliFetching}>
+            {biliFetching ? "获取中..." : "获取字幕"}
+          </Button>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+          {isNative && (
+            <Button size="small" icon={<LoginOutlined />} onClick={doBiliLogin} loading={biliLoggingIn} disabled={biliFetching}>
+              {biliCookie ? "重新登录B站" : "登录B站（取字幕）"}
+            </Button>
+          )}
+          {!isNative && !showManualCookie && (
+            <Button size="small" onClick={() => setShowManualCookie(true)}>手动粘贴 SESSDATA</Button>
+          )}
+          {isNative && !showManualCookie && (
+            <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setShowManualCookie(true)} disabled={biliFetching}>
+              App 内登录不了？手动粘贴 Cookie
+            </Button>
+          )}
+          {showManualCookie && (
+            <>
+              <Input.Password
+                size="small"
+                style={{ width: 280 }}
+                placeholder="浏览器登录B站后复制含 SESSDATA 的 Cookie"
+                value={manualCookie}
+                onChange={(e) => setManualCookie(e.target.value)}
+              />
+              <Button size="small" onClick={saveManualCookie}>保存 Cookie</Button>
+            </>
+          )}
+          {biliCookie && (
+            <Button size="small" icon={<ClearOutlined />} onClick={doClearBiliCookie} disabled={biliFetching}>清除登录</Button>
+          )}
+          {biliFetching && biliProgress && (
+            <span style={{ color: "var(--muted)", fontSize: 12 }}><Spin size="small" /> {biliProgress}</span>
+          )}
+        </div>
+
+        {biliInfo && (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+              <Tag color="blue">{biliInfo.bvid}</Tag>
+              <span>{biliInfo.owner || "未知UP主"}</span>
+              <span style={{ color: "var(--muted)" }}>· 时长 {fmtDur(biliInfo.duration)}</span>
+              {biliInfo.hasSubtitle ? (
+                <Tag color="green">字幕：{biliInfo.subtitleLang} · {biliInfo.subtitleText.length} 字</Tag>
+              ) : (
+                <Tag color="orange">未取到字幕</Tag>
+              )}
+              {biliInfo.chapters.length > 0 && <Tag color="purple">章节 {biliInfo.chapters.length} 个</Tag>}
+            </div>
+            {biliInfo.pages.length > 1 && (
+              <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span className="hint" style={{ margin: 0 }}>共 {biliInfo.pages.length} 个分P：</span>
+                <Select
+                  size="small"
+                  style={{ minWidth: 220 }}
+                  value={biliInfo.pageIndex}
+                  disabled={biliFetching}
+                  options={biliInfo.pages.map((p, i) => ({ value: i, label: `P${p.page} ${p.part}` }))}
+                  onChange={(i) => doFetchBili(Number(i))}
+                />
+              </div>
+            )}
+            {!biliInfo.hasSubtitle && (
+              <Alert
+                style={{ marginTop: 10 }}
+                type="warning"
+                showIcon
+                message={biliInfo.needLogin ? "这个视频的字幕需要登录B站才能获取" : "这个视频没有可获取的字幕"}
+                description={
+                  biliInfo.needLogin
+                    ? (biliCookie
+                      ? "登录可能已过期：点「重新登录B站」后再点「获取字幕」。暂时也可以先用已填入的简介 / 章节 / 热评出结果。"
+                      : "点「登录B站（取字幕）」在 App 内登录后，再点「获取字幕」。暂时也可以先用已填入的简介 / 章节 / 热评出结果。")
+                    : "UP主没有上传CC字幕，B站也还没生成AI字幕。已把简介 / 章节 / 热评填入下方「补充要点」，回看时把板书关键词也补进去效果更好。"
+                }
+              />
+            )}
+            {biliInfo.hasSubtitle && biliInfo.subtitleOptions.length > 1 && (
+              <div className="hint" style={{ marginTop: 6 }}>该视频共有 {biliInfo.subtitleOptions.length} 条字幕（{biliInfo.subtitleOptions.join(" / ")}），已默认选中文。</div>
+            )}
+          </div>
+        )}
+
+        <div className="hint">
+          全程在手机上完成、免费：字幕直接从B站获取（需在 App 内登录一次B站，仅本地保存 SESSDATA），不下载视频、不调用语音/视觉付费接口。没字幕的视频会用简介 / 章节 / 热评兜底。
+        </div>
+      </Card>
+
+      <Card title="1. 视频信息（自动填入，可修改）" style={{ marginBottom: 14 }}>
         <div className="fetch-row" style={{ flexWrap: "wrap" }}>
           <Input placeholder="视频标题（不填则用文件名）" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Input placeholder="视频链接（可选，仅作为来源记录）" value={url} onChange={(e) => setUrl(e.target.value)} />
         </div>
-        <p className="hint">阶段 1 不下载视频、不调用语音/视频模型，只分析你提供的字幕、文字稿或讲义文本，成本最低。</p>
       </Card>
 
       <Card
@@ -136,7 +338,7 @@ export default function VideoNotes() {
           rows={7}
           value={transcript}
           onChange={(e) => { setTranscript(e.target.value); setSaved(false); }}
-          placeholder="把视频字幕（.srt/.vtt 可直接粘贴）或文字稿粘贴到这里，也可以点右上角上传 .txt / .srt / .docx / .pdf"
+          placeholder="点上方「获取字幕」自动填入；也可以把视频字幕（.srt/.vtt 可直接粘贴）或文字稿粘贴到这里，或上传 .txt / .srt / .docx / .pdf"
         />
         <div className="hint">
           当前已输入 {transcript.length} 字{transcript.trim() ? " · 含时间戳的字幕会自动转成 [mm:ss] 形式，方便 AI 标出回看时间点" : ""}
@@ -144,7 +346,7 @@ export default function VideoNotes() {
       </Card>
 
       <Card
-        title={<span>3. 配套讲义 / PPT / 文档 <Tag>可选</Tag></span>}
+        title={<span>3. 配套讲义 / 补充要点 <Tag>可选</Tag></span>}
         style={{ marginBottom: 14 }}
         extra={
           <Button size="small" icon={<UploadOutlined />} loading={readingFile === "handout"}
@@ -168,16 +370,16 @@ export default function VideoNotes() {
           rows={4}
           value={handout}
           onChange={(e) => { setHandout(e.target.value); setSaved(false); }}
-          placeholder="可选：粘贴或上传配套讲义（PDF / DOCX / TXT / MD）。图形推理、资料分析图表等只看字幕会丢画面，可以在这里补讲义文字"
+          placeholder="可选：粘贴或上传配套讲义（PDF / DOCX / TXT / MD）。也可以把视频里板书 / 图表 / 例题的关键词敲在这里；没字幕的视频，简介 / 章节 / 热评会自动填到这里"
         />
-        <div className="hint">当前讲义 {handout.length} 字 · 扫描版 PDF 无法提取文字，需要先 OCR</div>
+        <div className="hint">当前补充材料 {handout.length} 字 · 扫描版 PDF 无法提取文字，需要先 OCR</div>
       </Card>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-        <Button type="primary" icon={<ThunderboltOutlined />} onClick={doAnalyze} loading={analyzing} disabled={analyzing || readingFile !== ""}>
+        <Button type="primary" icon={<ThunderboltOutlined />} onClick={doAnalyze} loading={analyzing} disabled={analyzing || readingFile !== "" || biliFetching}>
           {analyzing ? "AI 正在分析..." : "开始 AI 分析"}
         </Button>
-        <Button icon={<DeleteOutlined />} onClick={clearAll} disabled={analyzing}>清空</Button>
+        <Button icon={<DeleteOutlined />} onClick={clearAll} disabled={analyzing || biliFetching}>清空</Button>
       </div>
 
       {analyzing && (
