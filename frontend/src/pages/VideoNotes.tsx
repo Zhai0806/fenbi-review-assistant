@@ -420,7 +420,7 @@ export default function VideoNotes() {
   const asrAlreadyApplied = !!asrJobId && asrAppliedJob === asrJobId;
 
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div className="vn-page" style={{ maxWidth: 900 }}>
       <div className="page-head">
         <div>
           <h2>视频笔记</h2>
@@ -429,6 +429,8 @@ export default function VideoNotes() {
         {!hasApiKey && <Button onClick={() => nav("/settings")}>去设置 API Key</Button>}
       </div>
 
+      <div className={`vn-layout${result || analyzing ? " has-result" : ""}`}>
+        <div className="vn-main">
       <Card
         title={<span><LinkOutlined /> B站链接自动取字幕 <Tag color="blue">免费</Tag></span>}
         style={{ marginBottom: 14 }}
@@ -667,7 +669,9 @@ export default function VideoNotes() {
       <div className="hint" style={{ marginBottom: 16 }}>
         AI 按固定范式输出：最多 3 个核心方法（每个 4 步内）、2 个例题、4 个回看时间点，全文约 600~900 字；若仍被截断会自动压缩重试，不会再出现写到一半断掉。
       </div>
+        </div>
 
+        <div className="vn-side">
       {analyzing && (
         <Card style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--muted)", fontSize: 13 }}>
@@ -690,6 +694,8 @@ export default function VideoNotes() {
           <div className="video-result" dangerouslySetInnerHTML={{ __html: marked.parse(result, { breaks: true }) as string }} />
         </Card>
       )}
+        </div>
+      </div>
     </div>
   );
 }

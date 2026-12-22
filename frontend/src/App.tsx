@@ -12,8 +12,12 @@ import Settings from "./pages/Settings";
 import Changelog from "./pages/Changelog";
 import VideoNotes from "./pages/VideoNotes";
 import UpdateNotice from "./components/UpdateNotice";
+import { useUiTier } from "./uiTier";
 
 export default function App() {
+  const tier = useUiTier();
+  // 平板：字号与控件高度放大一档，更适合触控和远距离阅读
+  const isTablet = tier === "tablet";
   return (
     <ConfigProvider
       locale={zhCN}
@@ -30,9 +34,9 @@ export default function App() {
           colorBorder: "#e6ebf5",
           colorBorderSecondary: "#e6ebf5",
           colorBgLayout: "#f4f6fb",
-          borderRadius: 10,
-          fontSize: 13,
-          controlHeight: 34,
+          borderRadius: isTablet ? 12 : 10,
+          fontSize: isTablet ? 15 : 13,
+          controlHeight: isTablet ? 42 : 34,
         },
         components: {
           Card: { borderRadiusLG: 16, borderRadiusSM: 14 },
