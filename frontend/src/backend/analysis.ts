@@ -1,6 +1,6 @@
 // 统计与诊断逻辑 —— 移植自 utils/analysis.py
 
-import { llmGenerate } from "./llm";
+import { llmGenerate, type DiagnoseStyle } from "./llm";
 import type { KnowledgeDB } from "./db";
 
 // ======================== 考试类型配置 ========================
@@ -438,6 +438,7 @@ export async function generateExamSummary(
   reportPath: string,
   diagnoses: any[],
   userProfile = "",
+  style: DiagnoseStyle = "detail",
 ): Promise<string> {
   const questions = loadQuestions(db, reportPath);
   const examInfo = extractExamInfo(questions);
@@ -498,24 +499,39 @@ export async function generateExamSummary(
 
   const profileText = userProfile ? `\n\n【考生能力画像】\n${userProfile}` : "";
 
-  const userPrompt =
-    `请对本次模考做整体复盘分析：\n\n【考试信息】\n- 试卷：${examInfo.exam_name}\n- 成绩：${correctQ}/${totalQ}（${((correctQ / totalQ) * 100).toFixed(1)}%）\n- 总用时：${(examInfo.total_time / 60).toFixed(1)}分钟\n\n` +
-    `【模块用时分析（考场策略视角）】\n${timingSummary}\n\n【模块→题型粒度正确率（含全站对比）】\n${qtypeDetail}\n\n【错题模块分布】\n${diagSummary}${profileText}\n\n` +
-    `请从以下角度深度分析（500-700字，Markdown格式）：\n` +
-    `1. **题型级弱点诊断**：区分「全站正确率也低=题目难」和「全站高但你做错=个人弱」\n` +
-    `2. **时间管理诊断**：哪些模块用时远超预算但正确率没提高；哪些用时极少且错误率极高\n` +
-    `3. **认知负荷评估**：高认知负荷低回报题型、测试效应机会、元认知偏差\n` +
-    `4. **与历史画像的关联**\n` +
-    `5. **优先级建议**（按投入产出比排序）\n` +
-    `6. **具体行动**：3-4条可立即执行的学习建议`;
+  const dataBlock =
+    `【考试信息】\n- 试卷：${examInfo.exam_name}\n- 成绩：${correctQ}/${totalQ}（${((correctQ / totalQ) * 100).toFixed(1)}%）\n- 总用时：${(examInfo.total_time / 60).toFixed(1)}分钟\n\n` +
+    `【模块用时分析（考场策略视角）】\n${timingSummary}\n\n【模块→题型粒度正确率（含全站对比）】\n${qtypeDetail}\n\n【错题模块分布】\n${diagSummary}${profileText}`;
 
-  const systemPrompt =
-    "你是公考备考顾问，擅长结合认知科学（间隔重复、测试效应、认知负荷理论、元认知校准、交错练习）进行学习诊断。\n" +
-    "用中文，Markdown格式。分析必须精细到模块下属题型，结合全站正确率区分「题目难」和「个人弱」。\n" +
-    "【语言规范】禁止使用笼统标签，必须说具体行为。禁止建议放弃某题型。使用策略优化视角。";
+  const simple = style === "simple";
+  const userPrompt = simple
+    ? `请用大白话对这次模考做个整体复盘：\n\n${dataBlock}\n\n` +
+      `要求（200~300字，Markdown）：\n` +
+      `只写三部分，小标题就用：\n` +
+      `**这次主要亏在哪**：1-2 句话点出最拖后腿的 1-2 个模块或题型，结合用时和全站正确率说人话\n` +
+      `**最该先改的一件事**：一句话，具体、今天就能做\n` +
+      `**下次做题提醒**：2-3 条短句，每条 15 字左右，直接能照做\n` +
+      `像朋友聊天一样直白，一针见血；不要专业术语（如认知负荷、元认知、测试效应、能力分层），不要写六点长文，不要空话套话。`
+    : `请对本次模考做整体复盘分析：\n\n${dataBlock}\n\n` +
+      `请从以下角度深度分析（500-700字，Markdown格式）：\n` +
+      `1. **题型级弱点诊断**：区分「全站正确率也低=题目难」和「全站高但你做错=个人弱」\n` +
+      `2. **时间管理诊断**：哪些模块用时远超预算但正确率没提高；哪些用时极少且错误率极高\n` +
+      `3. **认知负荷评估**：高认知负荷低回报题型、测试效应机会、元认知偏差\n` +
+      `4. **与历史画像的关联**\n` +
+      `5. **优先级建议**（按投入产出比排序）\n` +
+      `6. **具体行动**：3-4条可立即执行的学习建议`;
+
+  const systemPrompt = simple
+    ? "你是公考备考顾问。用中文 Markdown，像朋友聊天一样说话直白、接地气、一针见血；只用大白话、短句，不许堆专业术语和官话套话。"
+    : "你是公考备考顾问，擅长结合认知科学（间隔重复、测试效应、认知负荷理论、元认知校准、交错练习）进行学习诊断。\n" +
+      "用中文，Markdown格式。分析必须精细到模块下属题型，结合全站正确率区分「题目难」和「个人弱」。\n" +
+      "【语言规范】禁止使用笼统标签，必须说具体行为。禁止建议放弃某题型。使用策略优化视角。";
 
   try {
-    const text = await llmGenerate(systemPrompt, userPrompt, { maxTokens: 2500, temperature: 0.5 });
+    const text = await llmGenerate(systemPrompt, userPrompt, {
+      maxTokens: simple ? 700 : 2500,
+      temperature: simple ? 0.4 : 0.5,
+    });
     return text.trim();
   } catch (e: any) {
     return `整体分析生成失败：${e?.message || e}`;
@@ -915,6 +931,7 @@ export async function diagnoseReportErrors(
   reportPath: string,
   onEvent: (e: DiagnoseEvent) => void,
   shouldCancel: () => boolean,
+  style: DiagnoseStyle = "detail",
 ): Promise<void> {
   const { diagnoseErrorBatch } = await import("./llm");
   const examRec = db.getExamByPath(reportPath);
@@ -963,12 +980,12 @@ export async function diagnoseReportErrors(
     }
     const batch = batches[i];
     try {
-      const results = await diagnoseErrorBatch(batch, userProfile);
+      const results = await diagnoseErrorBatch(batch, userProfile, 2, style);
       for (let j = 0; j < batch.length; j++) {
         const q = batch[j];
         const diag = results[j];
         const qk = q.question_key_db || q.key || "";
-        db.insertPendingDiagnosis(qk, reportPath, diag.confidence, diag.explanation, diag.specific_error, diag.countermeasure);
+        db.insertPendingDiagnosis(qk, reportPath, diag.confidence, diag.explanation, diag.specific_error, diag.countermeasure, style);
         diagnosed += 1;
         allDiags.push({ module: q.module || "其他", question_type: q.question_type || q.module || "其他", specific_error: diag.specific_error || "" });
       }
@@ -982,7 +999,7 @@ export async function diagnoseReportErrors(
   if (diagnosed > 0) {
     onEvent({ status: "summary_start", msg: "正在生成整体分析..." });
     try {
-      const summary = await generateExamSummary(db, reportPath, allDiags, userProfile);
+      const summary = await generateExamSummary(db, reportPath, allDiags, userProfile, style);
       db.saveExamSummary(reportPath, summary);
       onEvent({ status: "summary", content: summary });
     } catch (e: any) {

@@ -3,7 +3,7 @@
 import { getKnowledgeDB, type KnowledgeDB } from "./db";
 import { classifyModule, classifyQuestionType, detectPersistentWeakPoints, diagnoseReportErrors } from "./analysis";
 import { fetchAndAnalyze, fetchShenlunData, fetchExamHistory } from "./fetch";
-import { chatWithContext, evaluateShenlunAnswer } from "./llm";
+import { chatWithContext, evaluateShenlunAnswer, type DiagnoseStyle } from "./llm";
 import { saveConfig } from "./config";
 
 // ── 聊天历史（存 localStorage）──
@@ -118,15 +118,19 @@ async function getExamDetail(db: KnowledgeDB, examId: number): Promise<any> {
   };
 }
 
-async function listDiagnoses(db: KnowledgeDB, examId: number | null): Promise<any[]> {
+async function listDiagnoses(db: KnowledgeDB, examId: number | null, style: string | null = null): Promise<any[]> {
   let rp: string | null = null;
   if (examId) {
     const exams = db.getExamRecords();
     const exam = exams.find((e) => e.id === examId);
     rp = exam ? exam.report_path : null;
   }
-  const pending = db.getPendingDiagnoses(rp);
-  return pending.map((p) => {
+  let pending = db.getPendingDiagnoses(rp);
+  // 参数 style=detail|simple 可按风格筛选；不传返回全部
+  if (style === "detail" || style === "simple") {
+    pending = pending.filter((p: any) => (p.style || "detail") === style);
+  }
+  return pending.map((p: any) => {
     const qa = db.getQuestionByKey(p.question_key);
     return {
       id: p.id,
@@ -135,6 +139,7 @@ async function listDiagnoses(db: KnowledgeDB, examId: number | null): Promise<an
       specific_error: p.specific_error || "",
       countermeasure: p.countermeasure || "",
       explanation: p.explanation,
+      style: p.style || "detail",
       source: qa?.source || "",
       your_answer: qa?.your_answer || "",
       correct_answer: qa?.correct_answer || "",
@@ -269,7 +274,7 @@ export async function dispatch(method: string, url: string, params?: Record<stri
   if (method === "GET") {
     if (path === "/health") return { status: "ok" };
     if (path === "/exams") return listExams(db);
-    if (path === "/diagnoses") return listDiagnoses(db, params?.exam_id ?? null);
+    if (path === "/diagnoses") return listDiagnoses(db, params?.exam_id ?? null, params?.style ?? null);
     if (path === "/modules/summary") return db.getModulesSummary();
     if (path === "/wrong-bank") return wrongBank(db, params?.module ?? "全部", Number(params?.count ?? 10), params?.shuffle !== false && params?.shuffle !== "false");
     if (path === "/insights/exam-trend") return examTrend(db);
@@ -521,9 +526,11 @@ export async function flushDb(): Promise<void> {
 // 诊断编排入口（替代原 SSE 流式接口）
 export async function runDiagnose(
   examId: number,
+  style: DiagnoseStyle,
   onEvent: (e: Record<string, any>) => void,
   shouldCancel: () => boolean,
 ): Promise<void> {
+  const diagStyle: DiagnoseStyle = style === "simple" ? "simple" : "detail";
   const db = await getKnowledgeDB();
   const exams = db.getExamRecords();
   const exam = exams.find((e) => e.id === examId);
@@ -531,8 +538,8 @@ export async function runDiagnose(
     onEvent({ status: "error", msg: "exam not found" });
     return;
   }
-  onEvent({ status: "started", msg: "开始诊断..." });
-  await diagnoseReportErrors(db, exam.report_path, onEvent, shouldCancel);
+  onEvent({ status: "started", msg: "开始诊断...", style: diagStyle });
+  await diagnoseReportErrors(db, exam.report_path, onEvent, shouldCancel, diagStyle);
   await db.persist();
 }
 

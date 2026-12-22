@@ -119,7 +119,8 @@ export async function httpRequest(
     };
     if (opts.data !== undefined) {
       init.headers = { ...(init.headers as any), "content-type": "application/json" };
-      init.body = JSON.stringify(opts.data);
+      // 调用方有时已经传了 JSON 字符串，避免二次 stringify
+      init.body = typeof opts.data === "string" ? opts.data : JSON.stringify(opts.data);
     }
     const resp = await fetch(full, init);
     if (!resp.ok) return null;

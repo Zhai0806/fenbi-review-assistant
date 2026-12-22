@@ -88,6 +88,7 @@ export class KnowledgeDB {
         explanation TEXT,
         specific_error TEXT DEFAULT '',
         countermeasure TEXT DEFAULT '',
+        style TEXT DEFAULT 'detail',
         is_confirmed INTEGER DEFAULT 0,
         created_at TEXT DEFAULT (datetime('now', 'localtime'))
       )
@@ -153,6 +154,11 @@ export class KnowledgeDB {
     const cols = dbAll("PRAGMA table_info(exam_records)").map((c: any) => String(c.name));
     if (!cols.includes("exam_key")) {
       dbRun("ALTER TABLE exam_records ADD COLUMN exam_key TEXT DEFAULT ''");
+    }
+    // 迁移：老库 pending_diagnosis 没有 style 列（早晚版本标识：detail / simple），补上默认 detail
+    const diagCols = dbAll("PRAGMA table_info(pending_diagnosis)").map((c: any) => String(c.name));
+    if (!diagCols.includes("style")) {
+      dbRun("ALTER TABLE pending_diagnosis ADD COLUMN style TEXT DEFAULT 'detail'");
     }
     dbRun("CREATE INDEX IF NOT EXISTS idx_exam_records_exam_key ON exam_records(exam_key)");
     const legacy = dbAll("SELECT id, report_path FROM exam_records WHERE exam_key IS NULL OR exam_key = ''");
@@ -516,12 +522,13 @@ export class KnowledgeDB {
     explanation: string,
     specificError = "",
     countermeasure = "",
+    style = "detail",
   ): void {
     dbRun(
       `INSERT INTO pending_diagnosis
-        (question_key, report_path, confidence, explanation, specific_error, countermeasure)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [questionKey, reportPath, confidence, explanation, specificError, countermeasure],
+        (question_key, report_path, confidence, explanation, specific_error, countermeasure, style)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [questionKey, reportPath, confidence, explanation, specificError, countermeasure, style === "simple" ? "simple" : "detail"],
     );
   }
 

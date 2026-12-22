@@ -6,6 +6,10 @@ import { marked } from "marked";
 import api from "../api/client";
 import { runDiagnose as runDiagnoseBackend } from "../backend/api";
 import { hasApiKey } from "../backend/config";
+import type { DiagnoseStyle } from "../backend/llm";
+
+const DIAG_STYLE_KEY = "fenbi_diag_style_v1";
+const diagStyleLabel = (style?: string) => (style === "simple" ? "简洁版" : "详细版");
 
 const MOD_ORDER = ["政治理论", "常识判断", "言语理解与表达", "数量关系", "判断推理", "资料分析",
   "时事政治", "政治", "经济", "管理", "公文", "人文历史", "科技地理", "法律", "农业农村知识", "其他"];
@@ -26,6 +30,22 @@ export default function ExamReview() {
   const [diagnosing, setDiagnosing] = useState(false);
   const [examSummary, setExamSummary] = useState("");
   const [viewMode, setViewMode] = useState<"review" | "diagnose">("review");
+  // 诊断风格：detail = 专业详细（原版，默认）；simple = 简洁通俗（说人话、一针见血）
+  const [diagStyle, setDiagStyle] = useState<DiagnoseStyle>(() => {
+    try {
+      return localStorage.getItem(DIAG_STYLE_KEY) === "simple" ? "simple" : "detail";
+    } catch {
+      return "detail";
+    }
+  });
+  const changeDiagStyle = (v: DiagnoseStyle) => {
+    setDiagStyle(v);
+    try {
+      localStorage.setItem(DIAG_STYLE_KEY, v);
+    } catch {
+      /* ignore */
+    }
+  };
   const activeMods = MOD_ORDER;
   const qRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const diagRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -68,7 +88,7 @@ export default function ExamReview() {
     setExamSummary("");
     diagAbortRef.current = false;
     try {
-      await runDiagnoseBackend(examId, (data) => {
+      await runDiagnoseBackend(examId, diagStyle, (data) => {
         if (data.status === 'progress') {
           // 可选：未来加进度条
         } else if (data.status === 'summary') {
@@ -76,7 +96,7 @@ export default function ExamReview() {
         } else if (data.status === 'done') {
           api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
           api.get(`/exams/${examId}`).then(r => setExam(r.data));
-          message.success(`诊断完成：${data.diagnosed} 题已诊断，${data.errors} 题失败`);
+          message.success(`诊断完成（${diagStyleLabel(diagStyle)}）：${data.diagnosed} 题已诊断，${data.errors} 题失败`);
         } else if (data.status === 'cancelled') {
           api.get('/diagnoses', { params: { exam_id: examId } }).then(r => setPDiags(r.data));
           message.info(`诊断已取消，已完成 ${data.diagnosed} 题`);
@@ -165,6 +185,17 @@ export default function ExamReview() {
           <Button icon={<SearchOutlined />} type={viewMode === "diagnose" ? "primary" : "default"} onClick={() => setViewMode("diagnose")}>
             诊断总览{pDiags.length > 0 && <Tag color="red" style={{ marginLeft: 4 }}>{pDiags.length}</Tag>}
           </Button>
+          <Select
+            value={diagStyle}
+            onChange={changeDiagStyle}
+            size="small"
+            style={{ width: 176 }}
+            aria-label="诊断风格"
+            options={[
+              { value: "detail", label: "诊断：详细版（原版）" },
+              { value: "simple", label: "诊断：简洁版（说人话）" },
+            ]}
+          />
           {diagnosing ? (
             <Button danger onClick={cancelDiagnose} size="small">⏹ 取消诊断</Button>
           ) : (
@@ -186,6 +217,10 @@ export default function ExamReview() {
           </div>
         ) : (
           <>
+            <div style={{ color: "#64748b", fontSize: 12, marginBottom: 12 }}>
+              本次诊断：<Tag color={pDiags[0]?.style === "simple" ? "orange" : "blue"} style={{ marginRight: 6 }}>{diagStyleLabel(pDiags[0]?.style)}</Tag>
+              <span>想换一种说法：切上方诊断风格后点「重新诊断」（会覆盖本次诊断）</span>
+            </div>
             {examSummary && (
               <Card style={{ marginBottom: 16, borderLeft: "4px solid #2f6fed" }}>
                 <div dangerouslySetInnerHTML={{ __html: marked.parse(examSummary, { breaks: true }) as string }} />
@@ -226,7 +261,7 @@ export default function ExamReview() {
                                   )}
                                   <div style={{ color: "#c62828" }}>❌ 错因：{d.specific_error || d.explanation || "未诊断"}</div>
                                   {d.countermeasure && <div style={{ color: "#2e7d32" }}>💡 对策：{d.countermeasure}</div>}
-                                  <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}%</div>
+                                  <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}% | 风格：{diagStyleLabel(d.style)}</div>
                                 </div>
                               );
                             })}
@@ -257,7 +292,7 @@ export default function ExamReview() {
                           )}
                           <div style={{ color: "#c62828" }}>❌ 错因：{d.specific_error || d.explanation || "未诊断"}</div>
                           {d.countermeasure && <div style={{ color: "#2e7d32" }}>💡 对策：{d.countermeasure}</div>}
-                          <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}%</div>
+                          <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}% | 风格：{diagStyleLabel(d.style)}</div>
                         </div>
                       );
                     })}
@@ -285,7 +320,7 @@ export default function ExamReview() {
                         )}
                         <div style={{ color: "#c62828" }}>❌ 错因：{d.specific_error || d.explanation || "未诊断"}</div>
                         {d.countermeasure && <div style={{ color: "#2e7d32" }}>💡 对策：{d.countermeasure}</div>}
-                        <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}%</div>
+                        <div style={{ color: "#888", fontSize: 12, marginTop: 2 }}>🖊 {idxToL(d.your_answer)} | ✅ {idxToL(d.correct_answer)} | 📊 全站{(q?.global_ratio != null ? (q.global_ratio * 100).toFixed(0) : '?')}% | 置信度 {(d.confidence * 100).toFixed(0)}% | 风格：{diagStyleLabel(d.style)}</div>
                       </div>
                     );
                   })

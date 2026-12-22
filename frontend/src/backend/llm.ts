@@ -73,11 +73,15 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-// 批量诊断错题（8 题一批）
+// 诊断风格：detail = 专业详细（原版）；simple = 简洁通俗（说人话、一针见血）
+export type DiagnoseStyle = "detail" | "simple";
+
+// 批量诊断错题（5~8 题一批）
 export async function diagnoseErrorBatch(
   questions: any[],
   userProfile = "",
   retry = 2,
+  style: DiagnoseStyle = "detail",
 ): Promise<any[]> {
   if (!questions.length) return [];
 
@@ -119,13 +123,20 @@ export async function diagnoseErrorBatch(
   }
 
   const batchText = items.join("\n\n---\n\n");
-  const userMessage = `诊断以下 ${questions.length} 道行测错题的错误原因。输出 JSON，每道题 specific_error（一句话说清错在哪）、countermeasure（一句可执行的对策/技巧，告诉考生下次怎么避免，20-60字）、explanation（为什么错，20-60字）、confidence（0~1）：\n\n${batchText}`;
+  const simple = style === "simple";
+
+  const userMessage = simple
+    ? `请逐题点评以下 ${questions.length} 道行测错题，像朋友聊天一样说人话，一针见血。输出 JSON，每道题：specific_error（错在哪一步，20字内，直接点破）、countermeasure（下次怎么改，20字内，一句能照做的话）、explanation（为什么错，20字内，口语一点）、confidence（0~1）：\n\n${batchText}`
+    : `诊断以下 ${questions.length} 道行测错题的错误原因。输出 JSON，每道题 specific_error（一句话说清错在哪）、countermeasure（一句可执行的对策/技巧，告诉考生下次怎么避免，20-60字）、explanation（为什么错，20-60字）、confidence（0~1）：\n\n${batchText}`;
 
   const profileSection = userProfile
     ? `\n\n【考生能力画像】\n${userProfile}\n请结合画像进行个性化诊断：如果某错题符合画像中的薄弱模式，请在explanation中指出；如果是新出现的错误，请指出需要关注。`
     : "";
+  const simpleProfileSection = userProfile
+    ? `\n\n【考生情况（只作参考，别照抄里面的专业词）】\n${userProfile}\n如果某道错题正好对应上面的薄弱点，就在 explanation 里顺口点一句；对不上就别硬扯。`
+    : "";
 
-  const systemPrompt =
+  const detailSystemPrompt =
     `你是公考行测辅导专家。对每道错题进行深度诊断。\n\n` +
     `【诊断方法】先推理后判断：\n` +
     `1. 先看正确答案的选项内容，理解正确解法应该是什么\n` +
@@ -147,10 +158,29 @@ export async function diagnoseErrorBatch(
     profileSection +
     `\n输出 JSON：{"items":[{"specific_error":"...","countermeasure":"...","explanation":"...","confidence":0.85},...]}`;
 
+  const simpleSystemPrompt =
+    `你是一个说话直白、接地气的行测辅导老师，帮考生快速看错题。\n\n` +
+    `【说话方式】\n` +
+    `- 用大白话，像当面讲题：能说「把减号看成加号」，就不说「审题偏差」。\n` +
+    `- 每条只说最关键的一点：短、准、狠，不铺垫、不讲大道理。\n` +
+    `- 禁用专业词：审题不清、概念混淆、知识迁移、元认知、认知负荷、能力分层等，一律换成具体动作或具体原因。\n` +
+    `- 不用「应、须、需加强」这种官腔，直接说「下次…」。\n` +
+    `- 必须结合考生具体选错的选项内容来点破，别写「粗心」「基础不牢」这种空话。\n` +
+    simpleProfileSection +
+    `\n\n输出 JSON：{"items":[{"specific_error":"...","countermeasure":"...","explanation":"...","confidence":0.85},...]}`;
+
+  const systemPrompt = simple ? simpleSystemPrompt : detailSystemPrompt;
+  const fieldMax = simple ? 24 : 80;
+  const explanationMax = simple ? 28 : 120;
+
   let lastErr = "";
   for (let attempt = 0; attempt <= retry; attempt++) {
     try {
-      const text = await llmGenerate(systemPrompt, userMessage, { temperature: 0.3, maxTokens: 800, json: true });
+      const text = await llmGenerate(systemPrompt, userMessage, {
+        temperature: simple ? 0.4 : 0.3,
+        maxTokens: simple ? 700 : 800,
+        json: true,
+      });
       let data: any;
       try {
         data = parseJsonLoose(text);
@@ -162,13 +192,18 @@ export async function diagnoseErrorBatch(
       else if (data && typeof data === "object") results = data.items || data.results || Object.values(data);
       else throw new Error("意外格式");
 
+      const clip = (v: any, max: number) => {
+        const t = String(v ?? "").trim();
+        if (t.length <= max) return t;
+        return t.slice(0, max - 1).replace(/[，。,.；;、：:\s]+$/, "") + "…";
+      };
       const out = results.map((r: any) => {
         if (!r || typeof r !== "object") r = {};
         return {
           confidence: Number(r.confidence ?? 0.3) || 0,
-          explanation: String(r.explanation ?? "").slice(0, 120),
-          specific_error: String(r.specific_error ?? "").slice(0, 80),
-          countermeasure: String(r.countermeasure ?? "").slice(0, 80),
+          explanation: clip(r.explanation, explanationMax),
+          specific_error: clip(r.specific_error, fieldMax),
+          countermeasure: clip(r.countermeasure, fieldMax),
         };
       });
       while (out.length < questions.length) {
