@@ -1,6 +1,6 @@
 // 统计与诊断逻辑 —— 移植自 utils/analysis.py
 
-import { llmGenerate, type DiagnoseStyle } from "./llm";
+import { llmGenerate } from "./llm";
 import type { KnowledgeDB } from "./db";
 
 // ======================== 考试类型配置 ========================
@@ -438,7 +438,7 @@ export async function generateExamSummary(
   reportPath: string,
   diagnoses: any[],
   userProfile = "",
-  style: DiagnoseStyle = "detail",
+  style: DiagnoseSummaryStyle = "detail",
 ): Promise<string> {
   const questions = loadQuestions(db, reportPath);
   const examInfo = extractExamInfo(questions);
@@ -498,7 +498,6 @@ export async function generateExamSummary(
   for (const [mod, cnt] of Object.entries(modErrorCount)) diagSummary += `\n- ${mod}：${cnt}道错题`;
 
   const profileText = userProfile ? `\n\n【考生能力画像】\n${userProfile}` : "";
-
   const dataBlock =
     `【考试信息】\n- 试卷：${examInfo.exam_name}\n- 成绩：${correctQ}/${totalQ}（${((correctQ / totalQ) * 100).toFixed(1)}%）\n- 总用时：${(examInfo.total_time / 60).toFixed(1)}分钟\n\n` +
     `【模块用时分析（考场策略视角）】\n${timingSummary}\n\n【模块→题型粒度正确率（含全站对比）】\n${qtypeDetail}\n\n【错题模块分布】\n${diagSummary}${profileText}`;
@@ -921,6 +920,10 @@ export function detectPersistentWeakPoints(db: KnowledgeDB, minConsecutive = 2, 
 
 // ======================== 诊断编排 ========================
 
+// 整体分析风格：detail = 专业详细（原版）；simple = 简洁通俗（说人话、一针见血）
+// 注意：两者只影响「顶部的整场模考整体分析」；下面的单题诊断（错因/对策/解析）两版完全相同
+export type DiagnoseSummaryStyle = "detail" | "simple";
+
 export interface DiagnoseEvent {
   status: string;
   [k: string]: any;
@@ -931,7 +934,7 @@ export async function diagnoseReportErrors(
   reportPath: string,
   onEvent: (e: DiagnoseEvent) => void,
   shouldCancel: () => boolean,
-  style: DiagnoseStyle = "detail",
+  style: DiagnoseSummaryStyle = "detail",
 ): Promise<void> {
   const { diagnoseErrorBatch } = await import("./llm");
   const examRec = db.getExamByPath(reportPath);
@@ -980,11 +983,13 @@ export async function diagnoseReportErrors(
     }
     const batch = batches[i];
     try {
-      const results = await diagnoseErrorBatch(batch, userProfile, 2, style);
+      // 单题解析始终用原版详细诊断，不随整体分析的简洁/详细切换而变短
+      const results = await diagnoseErrorBatch(batch, userProfile);
       for (let j = 0; j < batch.length; j++) {
         const q = batch[j];
         const diag = results[j];
         const qk = q.question_key_db || q.key || "";
+        // style 仅标记本次整体分析用的风格（simple / detail），供前端展示与按风格筛选
         db.insertPendingDiagnosis(qk, reportPath, diag.confidence, diag.explanation, diag.specific_error, diag.countermeasure, style);
         diagnosed += 1;
         allDiags.push({ module: q.module || "其他", question_type: q.question_type || q.module || "其他", specific_error: diag.specific_error || "" });

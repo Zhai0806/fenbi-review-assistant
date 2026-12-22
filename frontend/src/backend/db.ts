@@ -155,7 +155,7 @@ export class KnowledgeDB {
     if (!cols.includes("exam_key")) {
       dbRun("ALTER TABLE exam_records ADD COLUMN exam_key TEXT DEFAULT ''");
     }
-    // 迁移：老库 pending_diagnosis 没有 style 列（早晚版本标识：detail / simple），补上默认 detail
+    // 迁移：老库 pending_diagnosis 没有 style 列（简洁版 / 详细版标识：simple / detail；单题诊断内容两版相同，只标记整体分析风格），补上默认 detail
     const diagCols = dbAll("PRAGMA table_info(pending_diagnosis)").map((c: any) => String(c.name));
     if (!diagCols.includes("style")) {
       dbRun("ALTER TABLE pending_diagnosis ADD COLUMN style TEXT DEFAULT 'detail'");

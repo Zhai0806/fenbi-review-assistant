@@ -3,7 +3,7 @@
 import { getKnowledgeDB, type KnowledgeDB } from "./db";
 import { classifyModule, classifyQuestionType, detectPersistentWeakPoints, diagnoseReportErrors } from "./analysis";
 import { fetchAndAnalyze, fetchShenlunData, fetchExamHistory } from "./fetch";
-import { chatWithContext, evaluateShenlunAnswer, type DiagnoseStyle } from "./llm";
+import { chatWithContext, evaluateShenlunAnswer } from "./llm";
 import { saveConfig } from "./config";
 
 // ── 聊天历史（存 localStorage）──
@@ -118,6 +118,7 @@ async function getExamDetail(db: KnowledgeDB, examId: number): Promise<any> {
   };
 }
 
+// listDiagnoses：返回某场模考的待确认诊断；?style=simple|detail 可按整体分析风格筛选（不传返回全部）
 async function listDiagnoses(db: KnowledgeDB, examId: number | null, style: string | null = null): Promise<any[]> {
   let rp: string | null = null;
   if (examId) {
@@ -524,13 +525,14 @@ export async function flushDb(): Promise<void> {
 }
 
 // 诊断编排入口（替代原 SSE 流式接口）
+// 整体分析风格（detail / simple）：只决定顶部整场模考整体分析的写法；单题解析始终原版详细诊断
 export async function runDiagnose(
   examId: number,
-  style: DiagnoseStyle,
+  style: "detail" | "simple",
   onEvent: (e: Record<string, any>) => void,
   shouldCancel: () => boolean,
 ): Promise<void> {
-  const diagStyle: DiagnoseStyle = style === "simple" ? "simple" : "detail";
+  const diagStyle: "detail" | "simple" = style === "simple" ? "simple" : "detail";
   const db = await getKnowledgeDB();
   const exams = db.getExamRecords();
   const exam = exams.find((e) => e.id === examId);
