@@ -30,7 +30,7 @@ export default function Changelog() {
           lineHeight: 1.8,
         }}
       >
-        正式版尚未发布：以下 v1.3.x ~ v1.9.0 全部为<strong>测试版</strong>，仅用于迭代验证，后续版本会攒够改动并确认后再发布。
+        当前为正式版 {latest.version}：此前 v1.3.x ~ v1.9.0 为<strong>测试版</strong>，已全部包含在正式版中。
       </div>
 
       {VERSIONS.map((v) => (

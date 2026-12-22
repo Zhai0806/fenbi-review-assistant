@@ -1,3 +1,4 @@
+import brandLogo from "../assets/brand-logo.png";
 import { Drawer, Button } from "antd";
 import {
   DashboardOutlined,
@@ -67,7 +68,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <div className="app-shell tablet">
         <aside className="rail">
           <div className="rail-brand" onClick={() => go("/")} role="button" aria-label="回到首页">
-            <span className="brand-logo">粉</span>
+            <span className="brand-logo brand-logo-img"><img src={brandLogo} alt="" /></span>
           </div>
           <nav className="rail-nav">
             {navItems.map((it) => (
@@ -95,7 +96,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <header className="m-header">
           <Button type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} aria-label="菜单" />
           <div className="m-brand" onClick={() => go("/")} style={{ cursor: "pointer" }}>
-            <span className="brand-logo">粉</span>粉笔复盘
+            <span className="brand-logo brand-logo-img"><img src={brandLogo} alt="" /></span>粉笔复盘
           </div>
           <Button type="text" icon={<SettingOutlined />} onClick={() => go("/settings")} aria-label="设置" />
         </header>
@@ -122,7 +123,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           styles={{ body: { padding: 0 } }}
         >
           <div className="brand" style={{ padding: "16px 16px 8px" }}>
-            <span className="brand-logo">粉</span>粉笔复盘
+            <span className="brand-logo brand-logo-img"><img src={brandLogo} alt="" /></span>粉笔复盘
           </div>
           <div className="drawer-menu">
             {navItems.map((it) => (
@@ -142,7 +143,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <div className="app-shell desktop">
       <aside className="side">
         <div className="brand">
-          <span className="brand-logo">粉</span>粉笔复盘
+          <span className="brand-logo brand-logo-img"><img src={brandLogo} alt="" /></span>粉笔复盘
         </div>
         <nav className="side-nav">
           {navItems.map((it) => (

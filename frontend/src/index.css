@@ -107,6 +107,8 @@ h4 { font-size: 14px !important; }
 }
 .m-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; color: var(--primary); }
 .m-brand .brand-logo { width: 28px; height: 28px; border-radius: 9px; font-size: 13px; box-shadow: 0 4px 12px rgba(47,111,237,.25); }
+.brand-logo.brand-logo-img { padding: 0; overflow: hidden; }
+.brand-logo.brand-logo-img img { width: 84%; height: 84%; object-fit: contain; display: block; filter: drop-shadow(0 1px 2px rgba(15,45,120,.25)); }
 .m-content { padding: 14px 14px 86px; box-sizing: border-box; }
 .m-bottom {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around;

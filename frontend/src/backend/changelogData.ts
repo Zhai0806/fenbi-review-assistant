@@ -1,6 +1,7 @@
 // 版本号与更新日志（「更新日志」页面与「升级后首次打开更新小窗」共用）
-// 发布状态约定（2026-12-21 起）：v1.3.x ~ v1.9.0 全部为「测试版」，正式版尚未发布。
-// 以后新版本必须等用户明确确认后才发版；首个正式版把 stage 设为 "official"、badge 标「正式版」。
+// 发布状态约定（2026-12-21 起）：v1.3.x ~ v1.9.0 全部为「测试版」；
+// v1.0.0（2026-12-22，用户确认）为首个正式版，stage 为 "official"、badge 标「正式版」。
+// 以后新版本必须等用户明确确认后才发版；测试版 stage 为 "test"、badge 标「测试版」。
 
 export interface ChangelogGroup {
   title: string;
@@ -18,13 +19,53 @@ export interface ChangelogVersion {
   groups: ChangelogGroup[];
 }
 
-export const APP_VERSION = "1.9.0";
+export const APP_VERSION = "1.0.0";
 
 export const VERSIONS: ChangelogVersion[] = [
   {
+    version: "v1.0.0",
+    date: "2026-12-22",
+    badge: "当前版本 · 正式版",
+    stage: "official",
+    groups: [
+      {
+        title: "全新应用图标",
+        items: [
+          "配合「清爽蓝白」主题重新设计图标：蓝色渐变底 + 白色复盘清单卡片 + 「复」字徽标，安卓桌面、平板、Windows 电脑版与网页端统一。",
+        ],
+      },
+      {
+        title: "模考复盘：整体分析可选详细版 / 简洁版",
+        items: [
+          "点 AI 诊断前可选择「整体分析：详细版（原版）」或「简洁版（说人话、一针见血）」；简洁版约 200~300 字、只写三段，下面每道题的解析两版相同。",
+        ],
+      },
+      {
+        title: "AI 模型接入更自由",
+        items: [
+          "设置页可切换 DeepSeek、通义千问、Kimi、智谱、本地 Ollama 或其他任意 OpenAI 兼容接口，模型名可自由输入。",
+        ],
+      },
+      {
+        title: "平板适配 & Windows 电脑版",
+        items: [
+          "平板（最短边 ≥ 600dp）自动启用左侧常驻导航栏、内容居中放大与页面分栏布局。",
+          "新增 Windows 电脑版安装包与便携版，与手机端功能一致（App 内一键登录与本地语音识别为安卓专属）。",
+        ],
+      },
+      {
+        title: "此前测试版能力已全部包含",
+        items: [
+          "v1.9.0：AI 笔记固定范式防截断、语音识别后台与断点续识别、设置账号加密备份码；v1.8.0：无字幕视频本地离线语音识别；v1.7.x：B站字幕自动获取。",
+          "v1.3.x ~ v1.9.0 均为测试版，本版起为正式版。",
+        ],
+      },
+    ],
+  },
+  {
     version: "v1.9.0",
     date: "2026-12-21",
-    badge: "当前版本 · 测试版",
+    badge: "测试版",
     stage: "test",
     groups: [
       {

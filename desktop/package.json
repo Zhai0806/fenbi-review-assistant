@@ -1,7 +1,7 @@
 {
   "name": "fenbi-review-desktop",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.0.0",
   "description": "粉笔复盘助手 电脑版（Electron 桌面端）",
   "author": "fenbi-review-assistant",
   "main": "main.cjs",
@@ -18,8 +18,10 @@
     "productName": "粉笔复盘助手",
     "copyright": "粉笔复盘助手",
     "directories": {
-      "output": "../pc-dist"
+      "output": "../pc-dist-v100"
     },
+    "electronDist": "node_modules/electron/dist",
+    "electronDist": "node_modules/electron/dist",
     "files": [
       "main.cjs",
       "preload.cjs",

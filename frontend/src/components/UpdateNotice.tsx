@@ -46,7 +46,9 @@ export default function UpdateNotice() {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span>更新到 {latest.version}</span>
           <Tag color="blue" style={{ margin: 0 }}>发现新内容</Tag>
-          {latest.stage === "test" && <Tag color="orange" style={{ margin: 0 }}>测试版</Tag>}
+          <Tag color={latest.stage === "official" ? "blue" : "orange"} style={{ margin: 0 }}>
+            {latest.stage === "official" ? "正式版" : "测试版"}
+          </Tag>
         </div>
       }
       footer={[
@@ -55,7 +57,7 @@ export default function UpdateNotice() {
       ]}
     >
       <div style={{ color: "#64748b", fontSize: 12, marginBottom: 10 }}>
-        当前版本 v{APP_VERSION} · {latest.stage === "test" ? "测试版" : "正式版"} · {latest.date}
+        当前版本 v{APP_VERSION} · {latest.stage === "official" ? "正式版" : "测试版"} · {latest.date}
       </div>
       <div style={{ maxHeight: "46vh", overflowY: "auto", paddingRight: 4 }}>
         {latest.groups.map((g) => (
